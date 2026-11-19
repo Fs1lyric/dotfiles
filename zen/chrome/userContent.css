@@ -1,28 +1,3 @@
-/* ==========================================================================
-   Firefox userContent.css — Square corners & JetBrains Mono Nerd Font
-   Applied to EVERY website and about: page.
-   ========================================================================== */
-
-/* ── All web pages ──────────────────────────────────────────────────────── */
-@-moz-document url-prefix("http://"), url-prefix("https://"), url-prefix("file://") {
-    *,
-    *::before,
-    *::after {
-        font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace !important;
-        border-radius: 0 !important;
-    }
-}
-
-/* ── Firefox internal / about: pages ────────────────────────────────────── */
-@-moz-document url-prefix("about:") {
-    *,
-    *::before,
-    *::after {
-        font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace !important;
-        border-radius: 0 !important;
-    }
-}
-
 /* ── Translucent glass on web pages; videos stay solid ──────────────────── */
 @-moz-document url-prefix("http://"), url-prefix("https://"), url-prefix("file://"), url-prefix("about:") {
     html, body {
@@ -39,12 +14,5 @@
     #movie_player, .html5-video-player, #player-container, ytd-watch-flexy #player,
     .video-player, [data-a-target="video-player"] {
         background-color: #000 !important;
-    }
-}
-
-/* ── New tab wallpaper ──────────────────────────────────────────────────── */
-@-moz-document url("about:newtab"), url("about:home"), url("about:privatebrowsing") {
-    html body {
-        background: url("newtab-wallpaper.jpg") center / cover no-repeat fixed !important;
     }
 }

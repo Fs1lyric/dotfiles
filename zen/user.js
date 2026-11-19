@@ -1,8 +1,8 @@
 // Turn on custom CSS (userChrome.css / userContent.css)
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 
-// Ctrl+T / "+" opens a real new tab page instead of the floating search bar, with the shortcuts row hidden
-user_pref("zen.urlbar.replace-newtab", false);
+// Ctrl+T / "+" opens Zen's floating search bar (the default)
+user_pref("zen.urlbar.replace-newtab", true);
 user_pref("browser.newtabpage.enabled", true);
 user_pref("browser.newtabpage.activity-stream.feeds.topsites", false);
 user_pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
