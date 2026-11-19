@@ -1,6 +1,6 @@
 # dotfiles
 
-My Arch + Hyprland setup, with the [Noctalia](https://github.com/noctalia-dev/noctalia-shell) shell. **[See it here →](https://fs1lyric.github.io/dotfiles/)**
+My Arch + Hyprland setup, with my own Quickshell shells (Fluidity, Tahoe mac mode, the Luminescent themes). **[See it here →](https://fs1lyric.github.io/dotfiles/)**
 
 ## What's here
 
@@ -9,12 +9,12 @@ My Arch + Hyprland setup, with the [Noctalia](https://github.com/noctalia-dev/no
 | Area | Files |
 | --- | --- |
 | Shell | `.bashrc`, `.bash_profile`, `.profile`, `starship.toml`, `fish/` |
-| Desktop | `hypr/` (Hyprland, Lua config), Noctalia settings (`.local/state/noctalia/settings.toml`), `lyric-theme/` (colors, wallpapers), `omenu/` (fuzzel/Noctalia menu), `lyric-*` helpers in `.local/bin`, `uwsm/env` |
+| Desktop | `hypr/` (Hyprland, Lua config), `quickshell/` (all shells), `fluidity/`, `lyric-theme/` (colors, wallpapers), `omenu/` (fuzzel/Noctalia menu), `lyric-*` helpers in `.local/bin`, `uwsm/env` |
 | Shell rc | `bash/` (aliases, functions, init; `.bashrc` sources it) |
 | Terminals | `alacritty/`, `ghostty/`, `kitty/`, `foot/`, `tmux/` |
 | Editors | `nvim/` (LazyVim), `doom/`, `.doom.d/` |
 | Firefox | `firefox/chrome/userChrome.css`, `userContent.css`, `user.js` (vertical tabs, compact, Zen-style) |
-| Zen | `zen/chrome/userChrome.css`, `userContent.css`, `user.js` (Zen Mods themselves are managed in Zen's settings) |
+| Zen | `zen/chrome/userChrome.css`, `userContent.css` (translucent glass only), `user.js` (Zen Mods themselves are managed in Zen's settings) |
 | Tools | `git/`, `mise/` (claude, codex, gh, node, python…), `btop/`, `fastfetch/`, `cava/` |
 
 ## Install on a new machine

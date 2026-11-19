@@ -16,26 +16,18 @@ PATHS=(
   .config/uwsm
   .config/lyric-theme
   .config/omenu
-  .config/noctalia
-  .local/state/noctalia/settings.toml
-  .local/state/noctalia/community-palettes
+  .config/quickshell
+  .config/fluidity
+  .config/fuzzel
+  .config/autostart
   .local/share/omenu
   .local/share/lyric
-  .local/bin/lyric-crash-watch
-  .local/bin/lyric-launch
-  .local/bin/lyric-pkg
-  .local/bin/lyric-record
-  .local/bin/lyric-sleep-lock
-  .local/bin/lyric-util
-  .local/bin/lyric-window
   .local/bin/omenu
   .config/systemd/user/lyric-crash-watch.service
   .config/systemd/user/lyric-sleep-lock.service
   .config/systemd/user/fcitx5.service
   .config/systemd/user/update-cli-tools.service
   .config/systemd/user/update-cli-tools.timer
-  .cache/nwg-dock-pinned
-  .config/nwg-dock-hyprland
   .local/share/applications/trash.desktop
   .local/share/applications/chrome-web.whatsapp.com__-Default.desktop
   .config/alacritty
@@ -58,8 +50,13 @@ PATHS=(
   .doom.d
 )
 
+# Every lyric-* helper in ~/.local/bin
+for f in "$HOME"/.local/bin/lyric-*; do
+  [[ $f == *.bak* ]] || ! grep -Iq . "$f" || PATHS+=(".local/bin/${f##*/}")
+done
+
 # Never copy these
-EXCLUDES=(--exclude='*.bak' --exclude='*.bak.*' --exclude='*.old' --exclude='.git' --exclude='__pycache__')
+EXCLUDES=(--exclude='*.bak' --exclude='*.bak.*' --exclude='*.old' --exclude='.git' --exclude='__pycache__' --exclude='rices/')
 
 for p in "${PATHS[@]}"; do
   src="$HOME/$p"
@@ -88,7 +85,7 @@ for browser in firefox zen; do
     rsync -a --delete "${EXCLUDES[@]}" --exclude='*.bak-*' --exclude='zen-themes.css' \
       "$profile/chrome/" "$REPO/$browser/chrome/"
     cp -a "$profile/user.js" "$REPO/$browser/user.js"
-    chmod 644 "$REPO/$browser/chrome/"*.css
+    find "$REPO/$browser/chrome" -maxdepth 1 -name '*.css' -exec chmod 644 {} +
   else
     echo "skip (missing): $browser default profile"
   fi
