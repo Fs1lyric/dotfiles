@@ -30,12 +30,19 @@ case ${1:-} in
     note "Copied text from selection" ;;
   keys)
     hyprctl binds -j | jq -r '
-      def mods: [if . % 2 >= 1 then "SHIFT" else empty end,
+      def mods: [if (. / 64 | floor) % 2 == 1 then "SUPER" else empty end,
                  if (. / 4 | floor) % 2 == 1 then "CTRL" else empty end,
                  if (. / 8 | floor) % 2 == 1 then "ALT" else empty end,
-                 if (. / 64 | floor) % 2 == 1 then "SUPER" else empty end];
+                 if . % 2 >= 1 then "SHIFT" else empty end];
+      # Binds made by keycode (the workspace number row) have an empty .key.
+      def keyname: if .key != "" then .key
+                   elif .keycode >= 10 and .keycode <= 18 then "\(.keycode - 9)"
+                   elif .keycode == 19 then "0"
+                   else "code:\(.keycode)" end
+                   | if . == "mouse:272" then "Left drag"
+                     elif . == "mouse:273" then "Right drag" else . end;
       .[] | select(.description != "") |
-      "\((.modmask | mods) + [.key] | join(" + "))\t\(.description)"' |
+      "\((.modmask | mods) + [keyname] | join(" + "))\t\(.description)"' |
       sort -u | column -t -s $'\t' | fuzzel --dmenu --width 80 --lines 25 --prompt "keys  " >/dev/null ;;
   tmux-keys)
     out=$(tmux list-keys -N 2>/dev/null || tmux -L lyric-keys -f ~/.config/tmux/tmux.conf start \; list-keys -N)

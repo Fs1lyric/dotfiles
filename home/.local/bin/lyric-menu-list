@@ -1,0 +1,89 @@
+#!/bin/bash
+# Lists for the launcher menu (~/.config/quickshell/lyric/Launcher.qml).
+# Each output line is: label<TAB>command<TAB>1 if it is the current choice, else 0
+# (wallpapers add a 4th column: a 400x225 thumbnail, cached in ~/.cache/lyric/wall-thumbs)
+#   lyric-menu-list wallpapers
+#   lyric-menu-list power
+#   lyric-menu-list defaults KIND          KIND: browser terminal files editor images pdf video music email
+#   lyric-menu-list set-default KIND ID    ID: desktop file id without .desktop
+set -uo pipefail
+
+walls="$HOME/Wallpapers for desktop"
+appdirs=("$HOME/.local/share/applications" /usr/share/applications)
+
+mimes() {
+  case $1 in
+    browser) echo "x-scheme-handler/https x-scheme-handler/http text/html" ;;
+    files)   echo "inode/directory" ;;
+    editor)  echo "text/plain text/markdown" ;;
+    images)  echo "image/png image/jpeg image/webp image/gif" ;;
+    pdf)     echo "application/pdf" ;;
+    video)   echo "video/mp4 video/x-matroska video/webm" ;;
+    music)   echo "audio/mpeg audio/flac audio/ogg" ;;
+    email)   echo "x-scheme-handler/mailto" ;;
+  esac
+}
+
+# Desktop ids (no .desktop) whose MimeType includes $1, or whose Categories include $2.
+candidates() {
+  local f id
+  find "${appdirs[@]}" -maxdepth 1 -name '*.desktop' 2>/dev/null | while IFS= read -r f; do
+    grep -q '^NoDisplay=true' "$f" && continue
+    if [[ -n $1 ]] && grep -qE "^MimeType=(.*;)?$1(;|$)" "$f" || { [[ -n ${2:-} ]] && grep -qE "^Categories=.*$2" "$f"; }; then
+      id=$(basename "$f" .desktop); echo "$id"
+    fi
+  done | sort -u
+}
+
+name_of() {
+  local f
+  for d in "${appdirs[@]}"; do [[ -f $d/$1.desktop ]] && { f=$d/$1.desktop; break; }; done
+  [[ -n ${f:-} ]] && grep -m1 '^Name=' "$f" | cut -d= -f2- || echo "$1"
+}
+
+case ${1:-} in
+  wallpapers)
+    current=$(cat "$HOME/.local/state/lyric/wallpaper" 2>/dev/null)
+    thumbs="$HOME/.cache/lyric/wall-thumbs"
+    mkdir -p "$thumbs"
+    list=$(find "$walls" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) | sort)
+    # Make thumbnails for new or changed wallpapers, a few at a time.
+    while IFS= read -r w; do
+      [[ -n $w ]] || continue
+      t="$thumbs/$(basename "$w").jpg"
+      [[ -s $t && $t -nt $w ]] || printf '%s\0%s\0' "$w" "$t"
+    done <<< "$list" | xargs -0 -r -n2 -P"$(nproc)" sh -c \
+      'magick "$0[0]" -thumbnail 400x225^ -gravity center -extent 400x225 -quality 85 "$1" 2>/dev/null'
+    while IFS= read -r w; do
+      [[ -n $w ]] || continue
+      printf '%s\t%s\t%d\t%s\n' "$(basename "${w%.*}")" "lyric-shell wallpaper set $(printf %q "$w")" \
+        "$([[ $w == "$current" ]] && echo 1 || echo 0)" "$thumbs/$(basename "$w").jpg"
+    done <<< "$list" ;;
+  power)
+    current=$(/usr/bin/python3 /usr/bin/powerprofilesctl get 2>/dev/null)
+    /usr/bin/python3 /usr/bin/powerprofilesctl list 2>/dev/null | sed -nE 's/^[ *]+([a-z-]+):$/\1/p' |
+      while read -r p; do printf '%s\t%s\t%d\n' "$p" "/usr/bin/python3 /usr/bin/powerprofilesctl set $p" "$([[ $p == "$current" ]] && echo 1 || echo 0)"; done ;;
+  defaults)
+    kind=$2
+    if [[ $kind == terminal ]]; then
+      current=$(grep -m1 -v '^#' "$HOME/.config/xdg-terminals.list" 2>/dev/null | sed 's/\.desktop$//')
+      ids=$(candidates "" TerminalEmulator)
+    else
+      main=$(mimes "$kind" | cut -d' ' -f1)
+      current=$(xdg-mime query default "$main" 2>/dev/null | sed 's/\.desktop$//')
+      ids=$(candidates "$main")
+    fi
+    for id in $ids; do
+      printf '%s\t%s\t%d\n' "$(name_of "$id")" "lyric-menu-list set-default $kind $id" "$([[ $id == "$current" ]] && echo 1 || echo 0)"
+    done ;;
+  set-default)
+    kind=$2 id=$3
+    if [[ $kind == terminal ]]; then
+      echo "$id.desktop" > "$HOME/.config/xdg-terminals.list"
+    else
+      for m in $(mimes "$kind"); do xdg-mime default "$id.desktop" "$m"; done
+      [[ $kind == browser ]] && xdg-settings set default-web-browser "$id.desktop" 2>/dev/null
+    fi
+    notify-send -a "Defaults" "$kind" "$(name_of "$id")" 2>/dev/null || true ;;
+  *) sed -n '2,7p' "$0" >&2; exit 1 ;;
+esac

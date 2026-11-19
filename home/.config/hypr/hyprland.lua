@@ -1,28 +1,25 @@
--- Learn how to configure Hyprland: https://wiki.hypr.land/Configuring/Start/
-
--- Modules load from ~/.config (hypr.*). Drop them from the cache so
--- `hyprctl reload` picks up edits.
+-- Your Hyprland config. Fluidity's defaults load first, then your files next to this one, then the
+-- current theme's last word. `fluidity-update` never touches this folder.
 local home = os.getenv("HOME")
+FLUIDITY = os.getenv("FLUIDITY_PATH") or (home .. "/.local/share/fluidity")
+
+-- drop cached modules so `hyprctl reload` picks up edits
 for module in pairs(package.loaded) do
-  if module == "hypr" or module:sub(1, 5) == "hypr." then
-    package.loaded[module] = nil
-  end
+  if module == "hypr" or module:sub(1, 5) == "hypr." or module:sub(1, 5) == "user." then package.loaded[module] = nil end
 end
-package.path = home .. "/.config/?.lua;" .. package.path
+package.path = FLUIDITY .. "/default/?.lua;" .. home .. "/.config/hypr/?.lua;" .. package.path
 
--- Defaults: keybindings, look and feel, window rules, theme (~/.config/hypr/lyric).
-require("hypr.lyric.init")
+require("hypr.init")
 
--- Personal overrides, loaded after the defaults.
-require("hypr.monitors")
-require("hypr.input")
-require("hypr.bindings")
-require("hypr.looknfeel")
-require("hypr.autostart")
-require("hypr.titlebars")
+-- yours (each file is optional)
+for _, name in ipairs({ "monitors", "input", "bindings", "looknfeel", "autostart", "titlebars", "toolkit" }) do
+  local path = home .. "/.config/hypr/" .. name .. ".lua"
+  if io.open(path, "r") then local good, err = pcall(dofile, path); if not good then print("fluidity: " .. name .. ".lua: " .. tostring(err)) end end
+end
 
--- Runtime toggles (gaps, aspect ratio) and per-workspace layouts.
-require("hypr.lyric.toggles")
+-- runtime toggles (gaps, aspect ratio, per-workspace layouts)
+require("hypr.toggles")
 
--- Add any other personal Hyprland configuration below.
--- o.window("qemu", { workspace = "5" })
+-- the theme's last word (some themes bring their own gaps, corners and motion)
+local final = home .. "/.config/fluidity/theme/hyprland-final.lua"
+if io.open(final, "r") then dofile(final) end

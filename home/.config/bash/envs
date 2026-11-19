@@ -4,8 +4,9 @@ export SUDO_EDITOR="$EDITOR"
 
 # Used by terminal programs (like gh) to open URLs detached from the terminal
 # process tree. Shell-scoped on purpose: exporting BROWSER session-wide makes
-# xdg-settings refuse to change the default browser.
-export BROWSER="${BROWSER:-xdg-open}"
+# xdg-settings refuse to change the default browser. The login shell that
+# starts the session is non-interactive, so this guard keeps it out of there.
+case $- in *i*) export BROWSER="${BROWSER:-xdg-open}" ;; esac
 export BAT_THEME=ansi
 
 # Color man pages with bat

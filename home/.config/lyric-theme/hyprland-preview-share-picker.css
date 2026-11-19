@@ -1,12 +1,12 @@
-@define-color foreground #e5e5ea;
-@define-color background #1c1c1e;
-@define-color accent #0a84ff;
-@define-color muted #48484a;
-@define-color card_bg #2c2c2e;
-@define-color text_dark #1c1c1e;
-@define-color accent_hover #409cff;
-@define-color selected_tab #0a84ff;
-@define-color text #e5e5ea;
+@define-color foreground #e3e4da;
+@define-color background #111417;
+@define-color accent #d7e59b;
+@define-color muted #3a3f45;
+@define-color card_bg #1b1f23;
+@define-color text_dark #08090b;
+@define-color accent_hover #d7e59b;
+@define-color selected_tab #d7e59b;
+@define-color text #e3e4da;
 
 * {
   all: unset;

@@ -1,47 +1,32 @@
+# Fluid
 [colors.primary]
-background = "#1c1c1e"
-foreground = "#e5e5ea"
+background = "#111417"
+foreground = "#e3e4da"
 
 [colors.cursor]
-text = "#1c1c1e"
-cursor = "#ffffff"
-
-[colors.vi_mode_cursor]
-text = "#1c1c1e"
-cursor = "#ffffff"
-
-[colors.search.matches]
-foreground = "#1c1c1e"
-background = "#ffd60a"
-
-[colors.search.focused_match]
-foreground = "#1c1c1e"
-background = "#ff453a"
-
-[colors.footer_bar]
-foreground = "#1c1c1e"
-background = "#e5e5ea"
+text = "#111417"
+cursor = "#d7e59b"
 
 [colors.selection]
-text = "#ffffff"
-background = "#3a3a3c"
+text = "#e3e4da"
+background = "#3a3f45"
 
 [colors.normal]
-black = "#1c1c1e"
-red = "#ff453a"
-green = "#30d158"
-yellow = "#ffd60a"
-blue = "#0a84ff"
-magenta = "#bf5af2"
-cyan = "#64d2ff"
-white = "#e5e5ea"
+black = "#1b1f23"
+red = "#f2a7a7"
+green = "#cfe3a8"
+yellow = "#e8d98a"
+blue = "#a9b8e8"
+magenta = "#c8a8e0"
+cyan = "#c2e6d6"
+white = "#e3e4da"
 
 [colors.bright]
-black = "#48484a"
-red = "#ff6961"
-green = "#5fe07c"
-yellow = "#ffe066"
-blue = "#409cff"
-magenta = "#da8fff"
-cyan = "#8ae0ff"
-white = "#ffffff"
+black = "#3a3f45"
+red = "#f4b7b7"
+green = "#d8e8b8"
+yellow = "#ece09f"
+blue = "#b8c5ec"
+magenta = "#d2b8e6"
+cyan = "#cdeadd"
+white = "#e3e4da"

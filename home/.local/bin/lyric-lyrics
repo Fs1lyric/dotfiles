@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Synced lyrics from LRCLIB, cached in ~/.cache/lyric/lyrics.
+#   lyric-lyrics fetch ARTIST TITLE [SECONDS]   print the LRC (nothing if the song has no synced lyrics)
+#   lyric-lyrics now                            print the line playing right now (playerctl)
+set -uo pipefail
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/lyric/lyrics"
+
+fetch() {
+  local artist=$1 title=$2 secs=${3:-} file
+  [[ -n $artist && -n $title ]] || return 0
+  file="$cache/$(printf '%s\t%s' "${artist,,}" "${title,,}" | sha1sum | cut -c1-16).lrc"
+  if [[ ! -f $file ]]; then
+    mkdir -p "$cache"
+    local args=(--data-urlencode "artist_name=$artist" --data-urlencode "track_name=$title")
+    [[ -n $secs ]] && args+=(--data-urlencode "duration=$secs")
+    local body code
+    body=$(curl -sG -m 8 -w '\n%{http_code}' -A "lyric-shell (github.com/Fs1lyric)" "${args[@]}" https://lrclib.net/api/get) || return 0
+    code=${body##*$'\n'}; body=${body%$'\n'*}
+    case $code in
+      200) jq -r '.syncedLyrics // ""' <<<"$body" > "$file.tmp" && mv "$file.tmp" "$file" ;;
+      404) : > "$file" ;;  # remember "no lyrics"; network errors are retried next time
+      *) return 0 ;;
+    esac
+  fi
+  cat "$file"
+}
+
+now() {
+  local artist title pos len
+  artist=$(playerctl metadata artist 2>/dev/null) || return 0
+  title=$(playerctl metadata title 2>/dev/null) || return 0
+  [[ $(playerctl status 2>/dev/null) == Playing ]] || return 0
+  pos=$(playerctl position 2>/dev/null) || return 0
+  len=$(playerctl metadata mpris:length 2>/dev/null)
+  fetch "$artist" "$title" "${len:+$((len / 1000000))}" | awk -v pos="$pos" '
+    match($0, /^\[([0-9]+):([0-9.]+)\]/, m) {
+      t = m[1] * 60 + m[2]
+      if (t <= pos + 0.3) { line = substr($0, RLENGTH + 1); sub(/^ +/, "", line) } else exit
+    }
+    END { print tolower(line) }'
+}
+
+case ${1:-} in
+  fetch) shift; fetch "$@" ;;
+  now) now ;;
+  *) echo "usage: lyric-lyrics fetch ARTIST TITLE [SECONDS] | now" >&2; exit 2 ;;
+esac

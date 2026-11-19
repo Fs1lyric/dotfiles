@@ -1,1 +1,22 @@
-/home/lyric/.local/share/omenu/omenu.py
+#!/bin/bash
+# omenu: the Quickshell menu in ~/.config/quickshell/omenu, with rows from ~/.config/omenu/menu.jsonc.
+#   omenu [toggle|summon|close|refresh] [route]   or   omenu <route>
+# A route is a menu id ("system", "capture.record") or one of its aliases.
+
+case ${1-} in
+  toggle | summon) verb=$1 route=${2:-root} ;;
+  close | refresh | ping) verb=$1 route= ;;
+  -h | --help) sed -n '2,4s/^# //p' "$0"; exit 0 ;;
+  *) verb=toggle route=${1:-root} ;;
+esac
+
+ipc() { qs -c omenu ipc call omenu "$@"; }
+
+# Start the menu if it isn't running yet (normally autostart does this).
+if ! ipc ping &>/dev/null; then
+  [[ $verb == close ]] && exit 0
+  setsid -f qs -c omenu -d &>/dev/null
+  for _ in $(seq 50); do ipc ping &>/dev/null && break; sleep 0.1; done
+fi
+
+if [[ -n $route ]]; then ipc "$verb" "$route"; else ipc "$verb"; fi

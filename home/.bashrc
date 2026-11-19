@@ -25,23 +25,16 @@ export PATH="$PATH:/opt/010editor" #ADDED BY 010 EDITOR
 export PATH="/home/lyric/.local/bin:$PATH"
 # <<< Codex installer <<<
 
-# Always run Claude Code inside ~/claude (trusted folder, so no safety prompt)
-claude() {
-  # Clawd-orange (#D47656) "CLAUDE CODE" banner, then launch as usual
-  printf '\e[1;38;2;212;118;86m%s\e[0m\n' "$(cat <<'BANNER'
- ██████╗██╗      █████╗ ██╗   ██╗██████╗ ███████╗   ██████╗ ██████╗ ██████╗ ███████╗
-██╔════╝██║     ██╔══██╗██║   ██║██╔══██╗██╔════╝  ██╔════╝██╔═══██╗██╔══██╗██╔════╝
-██║     ██║     ███████║██║   ██║██║  ██║█████╗    ██║     ██║   ██║██║  ██║█████╗
-██║     ██║     ██╔══██║██║   ██║██║  ██║██╔══╝    ██║     ██║   ██║██║  ██║██╔══╝
-╚██████╗███████╗██║  ██║╚██████╔╝██████╔╝███████╗  ╚██████╗╚██████╔╝██████╔╝███████╗
- ╚═════╝╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚═════╝ ╚══════╝   ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝
-BANNER
-)"
-  case "$PWD/" in
-    "$HOME/claude/"*) command claude "$@" ;;
-    *) (cd "$HOME/claude" && command claude "$@") ;;
-  esac
-}
 
-# Spinning 3D fetch with the Arch logo, runs until a key is pressed
-alias fetch='fetch -l arch --infinite'
+# fetch spins your configured fastfetch picture until a key is pressed
+alias fetch='spinfetch "$HOME/.config/fastfetch/logo.png"'
+
+# fastfetch: L picture in Ghostty/kitty, no picture where images can't show (tmux, tty, ssh)
+ff() {
+  if [[ -z $TMUX && -z $SSH_CONNECTION && ( $TERM == xterm-ghostty || $TERM == xterm-kitty ) ]]; then
+    fastfetch "$@"
+  else
+    fastfetch --logo none "$@"
+  fi
+}
+[[ $- == *i* && -z $CLAUDECODE ]] && ff

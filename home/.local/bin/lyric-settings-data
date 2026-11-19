@@ -1,0 +1,1195 @@
+#!/usr/bin/python3
+"""Data and actions for System Settings (qs -c settings, ~/.config/quickshell/settings).
+
+  lyric-settings-data get PANE                 print the pane's state as JSON
+  lyric-settings-data set PANE KEY [ARG...]    change something, then print the pane's new state
+
+PANE: about storage update wifi bluetooth network energy appearance dock displays wallpaper
+      notifications sound lockscreen keyboard mouse shortcuts animations menubar
+Config it writes: a marked block at the end of ~/.config/hypr/input.lua (keyboard, mouse) and of
+~/.config/hypr/hypridle.conf (lock screen), the output's line in ~/.config/hypr/monitors.lua and
+the dock's state.json and the menu bar's ~/.local/state/lyric/menubar.json. Tests: ~/claude/archy-cleanup/settings/test_lyric_settings_data.py
+"""
+import concurrent.futures
+import json
+import os
+import pwd
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+HYPR = os.path.join(HOME, ".config/hypr")
+DOCK_STATE = os.path.join(HOME, ".config/quickshell/dock/state.json")
+WALLS = os.path.join(HOME, "Wallpapers for desktop")
+STATE = os.path.join(HOME, ".local/state/lyric")        # lyric-shell's wallpaper state
+UNITS = os.path.join(HOME, ".config/systemd/user")
+FITS = ["crop", "fit", "stretch", "no"]                   # awww --resize: Fill, Fit, Stretch, Centre
+SHUFFLES = [300, 900, 1800, 3600, 86400]
+SHUFFLE_UNIT = "lyric-wall-shuffle"
+IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp")
+PPCTL = ["/usr/bin/python3", "/usr/bin/powerprofilesctl"]
+DEFAULT_KINDS = ["browser", "email", "files", "terminal", "editor", "images", "pdf", "video", "music"]
+ACCENTS = ["blue", "purple", "pink", "red", "orange", "yellow", "green", "teal", "slate"]
+SCALES = [1, 1.25, 1.5, 1.75, 2]
+IDLE_TIMES = [0, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 10800]
+BEGIN, END = ">>> lyric-settings (System Settings writes this block)", "<<< lyric-settings"
+DPMS_OFF = """hyprctl dispatch 'hl.dsp.dpms({ action = "off" })'"""
+DPMS_ON = """hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'"""
+
+
+class Bad(ValueError):
+    pass
+
+
+def run(args, timeout=5):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def spawn(args):
+    subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+
+
+def num(x):
+    x = float(x)
+    return str(int(x)) if x == int(x) else f"{x:g}"
+
+
+def onoff(v):
+    if v not in ("on", "off"):
+        raise Bad("expected on or off")
+    return v == "on"
+
+
+def pick(v, allowed):
+    if v not in allowed:
+        raise Bad(f"{v!r} is not one of {allowed}")
+    return v
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def write(path, text):
+    tmp = path + ".lyric-settings.tmp"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+# ---- parsers ------------------------------------------------------------------------------
+
+def parse_wpctl_status(text):
+    out = {"sinks": [], "sources": []}
+    top = sub = None
+    row = re.compile(r"^(\*)?\s*(\d+)\.\s+(.*?)\s*\[vol:\s*([\d.]+)(\s+MUTED)?\]")
+    for line in text.splitlines():
+        if line and line[0].isalpha():
+            top, sub = line.strip(), None
+            continue
+        body = line.lstrip(" │├└─")
+        if body.endswith(":") and not re.match(r"\d", body):
+            sub = body[:-1].strip().lower()
+            continue
+        if top != "Audio" or sub not in out:
+            continue
+        mt = row.match(body.strip())
+        if mt:
+            out[sub].append({"id": int(mt[2]), "name": mt[3], "volume": float(mt[4]), "muted": bool(mt[5]),
+                             "default": bool(mt[1])})
+    return out
+
+
+def split_terse(line):
+    """Split one line of `nmcli -t` output, where literal colons are escaped as \\:."""
+    return [p.replace("\\:", ":").replace("\\\\", "\\") for p in re.split(r"(?<!\\):", line)]
+
+
+def parse_wifi_list(text):
+    best = {}
+    for line in text.splitlines():
+        f = split_terse(line)
+        if len(f) < 4 or not f[1]:
+            continue
+        n = {"ssid": f[1], "signal": int(f[2] or 0), "secure": bool(f[3].strip()), "active": f[0].strip() == "*"}
+        old = best.get(n["ssid"])
+        if old is None or n["active"] or (not old["active"] and n["signal"] > old["signal"]):
+            best[n["ssid"]] = n
+    return sorted(best.values(), key=lambda n: (not n["active"], -n["signal"]))
+
+
+def parse_bt_devices(text):
+    return [(mt[1], mt[2]) for mt in re.finditer(r"^Device ([0-9A-F:]{17}) (.+)$", text, re.M)]
+
+
+def parse_profiles(text):
+    names = re.findall(r"^\s*\*?\s*([\w-]+):\s*$", text, re.M)
+    cur = re.search(r"^\s*\*\s*([\w-]+):", text, re.M)
+    return (cur[1] if cur else ""), names
+
+
+def parse_modes(modes):
+    res, rates = [], {}
+    for m in modes:
+        mt = re.match(r"(\d+x\d+)@([\d.]+)", m)
+        if not mt:
+            continue
+        r, hz = mt[1], f"{float(mt[2]):.2f}"
+        if r not in rates:
+            res.append(r)
+            rates[r] = []
+        if hz not in rates[r]:
+            rates[r].append(hz)
+    res.sort(key=lambda r: [-int(x) for x in r.split("x")])
+    for r in rates:
+        rates[r].sort(key=float, reverse=True)
+    return res, rates
+
+
+def parse_menu_rows(text):
+    return [l.split("\t") for l in text.splitlines() if l.count("\t") >= 2]
+
+
+def parse_default_rows(text):
+    out = {"current": "", "options": []}
+    for f in parse_menu_rows(text):
+        app = f[1].split()[-1]
+        out["options"].append({"id": app, "name": f[0]})
+        if f[2] == "1":
+            out["current"] = app
+    return out
+
+
+def parse_wallpapers(text):
+    out = []
+    for f in parse_menu_rows(text):
+        args = shlex.split(f[1])
+        out.append({"name": f[0], "path": args[-1], "thumb": f[3] if len(f) > 3 else "", "current": f[2] == "1"})
+    return out
+
+
+# ---- config editing -----------------------------------------------------------------------
+
+def set_monitor(text, output, mode, scale):
+    """Point OUTPUT's hl.monitor line at MODE and SCALE, adding the line (before the catch-all) if missing."""
+    lines = text.splitlines()
+    pat = re.compile(r'^hl\.monitor\(\{\s*output\s*=\s*"' + re.escape(output) + '"')
+    for i, l in enumerate(lines):
+        if pat.match(l):
+            l = re.sub(r'mode\s*=\s*"[^"]*"', f'mode = "{mode}"', l)
+            lines[i] = re.sub(r"scale\s*=\s*[^,}\s]+", f"scale = {num(scale)}", l)
+            break
+    else:
+        new = f'hl.monitor({{ output = "{output}", mode = "{mode}", position = "auto", scale = {num(scale)} }})'
+        at = next((i for i, l in enumerate(lines) if re.match(r'^hl\.monitor\(\{\s*output\s*=\s*""', l)), len(lines))
+        lines.insert(at, new)
+    return "\n".join(lines) + "\n"
+
+
+def get_block(text, cc):
+    lines = text.splitlines()
+    try:
+        a = lines.index(f"{cc} {BEGIN}")
+        b = lines.index(f"{cc} {END}", a)
+    except ValueError:
+        return []
+    return lines[a + 1:b]
+
+
+def put_block(text, body, cc):
+    lines = text.splitlines()
+    block = [f"{cc} {BEGIN}"] + list(body) + [f"{cc} {END}"]
+    try:
+        a = lines.index(block[0])
+        b = lines.index(block[-1], a)
+        lines[a:b + 1] = block
+    except ValueError:
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines += block
+    return "\n".join(lines) + "\n"
+
+
+def lua_value(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, str):
+        return json.dumps(v)
+    return num(v)
+
+
+def input_lua(vals):
+    inner = ", ".join(f"{k} = {lua_value(vals[k])}" for k in sorted(vals))
+    return f"hl.config({{ input = {{ {inner} }} }})"
+
+
+def parse_input_lua(text):
+    vals = {}
+    for k, v in re.findall(r'(\w+) = ("[^"]*"|true|false|-?[\d.]+)', text):
+        vals[k] = json.loads(v) if v[0] == '"' else v == "true" if v in ("true", "false") else \
+            float(v) if "." in v else int(v)
+    return vals
+
+
+def idle_conf(lock, display):
+    out = []
+    if lock:
+        out += ["listener {", f"    timeout = {lock}", "    on-timeout = lyric-shell lock", "}"]
+    if display:
+        out += ["listener {", f"    timeout = {display}", f"    on-timeout = {DPMS_OFF}", f"    on-resume = {DPMS_ON}", "}"]
+    return out
+
+
+def parse_idle(body):
+    vals = {"lock": 0, "display": 0}
+    for blk in re.findall(r"listener \{(.*?)\}\s*$", "\n".join(body), re.S | re.M):
+        t = re.search(r"timeout = (\d+)", blk)
+        if not t:
+            continue
+        if "lyric-shell lock" in blk:
+            vals["lock"] = int(t[1])
+        elif "dpms" in blk:
+            vals["display"] = int(t[1])
+    return vals
+
+
+# ---- panes --------------------------------------------------------------------------------
+
+def get_about():
+    try:
+        d = json.loads(run(["lyric-apple-menu", "about"]) or "{}")
+    except ValueError:
+        d = {}
+    p = pwd.getpwuid(os.getuid())
+    d["user"] = (p.pw_gecos.split(",")[0] or p.pw_name).capitalize()
+    up = read("/proc/uptime").split()
+    d["uptime"] = int(float(up[0])) if up else 0
+    return d
+
+
+def get_storage():
+    st = os.statvfs("/")
+    total, free = st.f_blocks * st.f_frsize, st.f_bavail * st.f_frsize
+    return {"total": total, "free": free, "used": total - free}
+
+
+def get_update():
+    pk = [l.split()[0] for l in run(["pacman", "-Qu"], timeout=10).splitlines() if l.strip()]
+    return {"count": len(pk), "packages": pk[:200]}
+
+
+def set_update(key, args):
+    pick(key, ["now"])
+    spawn(["lyric-launch", "tui", "--app-id=lyric.terminal", "lyric-pkg", "update"])
+
+
+def wifi_device():
+    for l in run(["nmcli", "-t", "-f", "DEVICE,TYPE", "device"]).splitlines():
+        f = split_terse(l)
+        if len(f) > 1 and f[1] == "wifi":
+            return f[0]
+    return ""
+
+
+def get_wifi():
+    dev = wifi_device()
+    on = run(["nmcli", "-t", "radio", "wifi"]).strip() == "enabled"
+    nets = parse_wifi_list(run(["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list"],
+                               timeout=8)) if dev and on else []
+    return {"hardware": bool(dev), "enabled": on, "networks": nets}
+
+
+def set_wifi(key, args):
+    if key == "power":
+        run(["nmcli", "radio", "wifi", "on" if onoff(args[0]) else "off"])
+    elif key == "connect":
+        cmd = ["nmcli", "device", "wifi", "connect", args[0]]
+        run(cmd + (["password", args[1]] if len(args) > 1 and args[1] else []), timeout=30)
+    elif key == "disconnect":
+        dev = wifi_device()
+        if dev:
+            run(["nmcli", "device", "disconnect", dev])
+    else:
+        raise Bad(key)
+
+
+def get_bluetooth():
+    if run(["systemctl", "is-active", "bluetooth"]).strip() != "active":
+        return {"present": False, "powered": False, "devices": []}
+    show = run(["bluetoothctl", "show"], timeout=3)
+    if "Controller" not in show:
+        return {"present": False, "powered": False, "devices": []}
+    connected = {mac for mac, _ in parse_bt_devices(run(["bluetoothctl", "devices", "Connected"], timeout=3))}
+    devs = [{"mac": mac, "name": name, "connected": mac in connected}
+            for mac, name in parse_bt_devices(run(["bluetoothctl", "devices", "Paired"], timeout=3))]
+    name = re.search(r"^\s*Alias: (.+)$", show, re.M)
+    return {"present": True, "powered": "Powered: yes" in show, "name": name[1] if name else "",
+            "devices": sorted(devs, key=lambda d: (not d["connected"], d["name"].lower()))}
+
+
+def set_bluetooth(key, args):
+    if key == "power":
+        run(["bluetoothctl", "power", "on" if onoff(args[0]) else "off"])
+    elif key in ("connect", "disconnect"):
+        if not re.fullmatch(r"[0-9A-F:]{17}", args[0]):
+            raise Bad("bad address")
+        run(["bluetoothctl", key, args[0]], timeout=20)
+    else:
+        raise Bad(key)
+
+
+NET_KIND = {"ethernet": "Ethernet", "wifi": "Wi-Fi", "wireguard": "VPN", "vpn": "VPN", "tun": "VPN", "bridge": "Bridge"}
+
+
+def get_network():
+    out = []
+    for l in run(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]).splitlines():
+        f = split_terse(l)
+        if len(f) < 4 or f[1] in ("loopback", "dummy", "wifi-p2p") or f[1] not in NET_KIND:
+            continue
+        ip = ""
+        if f[2].startswith("connected"):
+            for row in run(["nmcli", "-t", "-f", "IP4.ADDRESS", "device", "show", f[0]]).splitlines():
+                ip = split_terse(row)[-1].split("/")[0]
+                break
+        out.append({"device": f[0], "kind": NET_KIND[f[1]], "connected": f[2].startswith("connected"),
+                    "connection": f[3], "ip": ip})
+    out.sort(key=lambda d: (d["kind"] == "VPN", not d["connected"]))
+    return {"devices": out}
+
+
+def get_energy():
+    cur, names = parse_profiles(run(PPCTL + ["list"]))
+    return {"profile": cur, "profiles": names}
+
+
+def set_energy(key, args):
+    pick(key, ["profile"])
+    run(PPCTL + ["set", pick(args[0], get_energy()["profiles"])])
+
+
+def gsetting(key):
+    return run(["gsettings", "get", "org.gnome.desktop.interface", key]).strip().strip("'")
+
+
+GTK_DIRS = [os.path.join(HOME, ".config", v) for v in ("gtk-3.0", "gtk-4.0")]
+AUTO_UNIT = "lyric-appearance-auto"
+LIGHT_FROM, DARK_FROM = 7, 19
+# macOS highlight colours (dark appearance), used for GTK text selection.
+HIGHLIGHTS = {"blue": "#0a84ff", "purple": "#bf5af2", "pink": "#ff375f", "red": "#ff453a", "orange": "#ff9f0a",
+              "yellow": "#ffd60a", "green": "#30d158", "graphite": "#8c8c8c"}
+SIDEBAR_SIZES = ["small", "medium", "large"]
+SCROLLBARS = ["auto", "scrolling", "always"]
+CSS_BEGIN, CSS_END = f"/* {BEGIN} */", f"/* {END} */"
+
+
+def hour_now():
+    import time
+    return time.localtime().tm_hour
+
+
+def css_highlight(text, colour):
+    """TEXT with its System Settings block replaced by a selection rule for COLOUR (none: block removed)."""
+    lines = text.splitlines()
+    if CSS_BEGIN in lines and CSS_END in lines:
+        a, b = lines.index(CSS_BEGIN), lines.index(CSS_END)
+        del lines[a:b + 1]
+    if colour:
+        lines += [CSS_BEGIN, f"selection {{ background-color: alpha({colour}, 0.45); }}",
+                  CSS_END]
+    return "\n".join(lines) + "\n" if lines else ""
+
+
+def ini_set(text, key, value):
+    lines = [l for l in text.splitlines() if not l.startswith(key + "=")] or ["[Settings]"]
+    if "[Settings]" not in lines:
+        lines.insert(0, "[Settings]")
+    lines.insert(lines.index("[Settings]") + 1, f"{key}={value}")
+    return "\n".join(lines) + "\n"
+
+
+def get_appearance():
+    css = read(os.path.join(GTK_DIRS[-1], "gtk.css"))
+    hl = next((k for k, v in HIGHLIGHTS.items() if CSS_BEGIN in css and f"alpha({v}," in css), "accent")
+    warps = re.search(r"^gtk-primary-button-warps-slider=(\w+)", read(os.path.join(GTK_DIRS[0], "settings.ini")), re.M)
+    auto = os.path.exists(os.path.join(UNITS, AUTO_UNIT + ".timer"))
+    return {"scheme": "auto" if auto else "dark" if gsetting("color-scheme") == "prefer-dark" else "light",
+            "accent": gsetting("accent-color") or "blue", "accents": ACCENTS,
+            "highlight": hl, "highlights": list(HIGHLIGHTS),
+            "sidebar": state("settings-sidebar", "medium"), "scrollbars": state("settings-scrollbars", "auto"),
+            "click": "page" if warps and warps.group(1) == "false" else "spot"}
+
+
+def set_scheme(v):
+    run(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-" + v])
+
+
+def set_auto(on):
+    timer, service = (os.path.join(UNITS, f"{AUTO_UNIT}.{k}") for k in ("timer", "service"))
+    if not on:
+        if os.path.exists(timer):
+            run(["systemctl", "--user", "disable", "--now", AUTO_UNIT + ".timer"])
+            for f in (timer, service):
+                if os.path.exists(f):
+                    os.remove(f)
+            run(["systemctl", "--user", "daemon-reload"])
+        return
+    os.makedirs(UNITS, exist_ok=True)
+    write(service, "[Unit]\nDescription=Light or dark by time of day (System Settings > Appearance > Auto)\n\n"
+                   "[Service]\nType=oneshot\nExecStart=%h/.local/bin/lyric-settings-data set appearance scheme tick\n")
+    write(timer, f"[Unit]\nDescription=Auto appearance\n\n[Timer]\nOnCalendar=*-*-* {LIGHT_FROM:02d}:00:00\n"
+                 f"OnCalendar=*-*-* {DARK_FROM:02d}:00:00\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n")
+    run(["systemctl", "--user", "daemon-reload"])
+    run(["systemctl", "--user", "enable", "--now", AUTO_UNIT + ".timer"])
+
+
+def set_appearance(key, args):
+    if key == "scheme":
+        v = pick(args[0], ["dark", "light", "auto", "tick"])
+        if v in ("auto", "tick"):
+            if v == "auto":
+                set_auto(True)
+            set_scheme("light" if LIGHT_FROM <= hour_now() < DARK_FROM else "dark")
+        else:
+            set_auto(False)
+            set_scheme(v)
+    elif key == "accent":
+        run(["gsettings", "set", "org.gnome.desktop.interface", "accent-color", pick(args[0], ACCENTS)])
+    elif key == "highlight":
+        v = pick(args[0], ["accent"] + list(HIGHLIGHTS))
+        for d in GTK_DIRS:
+            path = os.path.join(d, "gtk.css")
+            if os.path.isdir(d):
+                write(path, css_highlight(read(path), HIGHLIGHTS.get(v)))
+    elif key == "sidebar":
+        save_state("settings-sidebar", pick(args[0], SIDEBAR_SIZES))
+    elif key == "scrollbars":
+        v = pick(args[0], SCROLLBARS)
+        save_state("settings-scrollbars", v)
+        # "auto" follows macOS: overlay bars only with a trackpad, and this PC has a mouse.
+        run(["gsettings", "set", "org.gnome.desktop.interface", "overlay-scrolling",
+             "true" if v == "scrolling" else "false"])
+    elif key == "click":
+        v = pick(args[0], ["page", "spot"])
+        for d in GTK_DIRS:
+            os.makedirs(d, exist_ok=True)
+            path = os.path.join(d, "settings.ini")
+            write(path, ini_set(read(path), "gtk-primary-button-warps-slider", "false" if v == "page" else "true"))
+    else:
+        raise Bad(key)
+
+
+def dock_state():
+    try:
+        return json.loads(read(DOCK_STATE))
+    except ValueError:
+        return {}
+
+
+def get_dock():
+    s = dock_state()
+    with concurrent.futures.ThreadPoolExecutor(len(DEFAULT_KINDS)) as ex:
+        rows = list(ex.map(lambda k: parse_default_rows(run(["lyric-menu-list", "defaults", k], timeout=10)),
+                           DEFAULT_KINDS))
+    return {"autohide": bool(s.get("autohide")), "magnify": s.get("magnify", True),
+            "size": s.get("size", 48), "magnifySize": s.get("magnifySize", 80), "indicators": s.get("indicators", True),
+            "position": s.get("position", "bottom") if s.get("position") in DOCK_POSITIONS else "bottom",
+            "margins": not os.path.exists(os.path.join(STATE, "toggles", "window-no-gaps.lua")),
+            "sizeRange": [DOCK_MIN, DOCK_MAX], "defaults": dict(zip(DEFAULT_KINDS, rows))}
+
+
+DOCK_POSITIONS = ("left", "bottom", "right")   # like macOS, no top dock (the menu bar is there)
+DOCK_MIN, DOCK_MAX = 32, 96      # dock icon size; magnification goes up to 128 like macOS
+
+
+def set_dock(key, args):
+    s = dock_state()
+    if key in ("autohide", "magnify", "indicators"):
+        s[key] = onoff(args[0])
+    elif key == "size":
+        s["size"] = min(DOCK_MAX, max(DOCK_MIN, int(args[0])))
+        s["magnifySize"] = max(s["size"], s.get("magnifySize", 80))
+    elif key == "position":
+        s["position"] = pick(args[0], DOCK_POSITIONS)
+    elif key == "magnification":
+        n = int(args[0])
+        s["magnify"] = n > 0
+        if n > 0:
+            s["magnifySize"] = min(128, max(s.get("size", 48), n))
+    if key in ("autohide", "magnify", "indicators", "size", "magnification", "position"):
+        write(DOCK_STATE, json.dumps(s, indent=2) + "\n")   # the dock watches this file
+    elif key == "margins":
+        if onoff(args[0]) != os.path.exists(os.path.join(STATE, "toggles", "window-no-gaps.lua")):
+            return
+        run(["lyric-window", "toggle", "window-no-gaps"])
+    elif key == "default":
+        kind = pick(args[0], DEFAULT_KINDS)
+        if not re.fullmatch(r"[\w.+-]+", args[1]):
+            raise Bad("bad app id")
+        run(["lyric-menu-list", "set-default", kind, args[1]])
+    else:
+        raise Bad(key)
+
+
+def monitors():
+    try:
+        return json.loads(run(["hyprctl", "monitors", "-j"]) or "[]")
+    except ValueError:
+        return []
+
+
+def get_displays():
+    out = []
+    for mon in monitors():
+        res, rates = parse_modes(mon.get("availableModes", []))
+        out.append({"name": mon["name"], "description": mon.get("description", ""), "model": mon.get("model", ""),
+                    "resolution": f"{mon['width']}x{mon['height']}", "refresh": f"{mon['refreshRate']:.2f}",
+                    "scale": mon.get("scale", 1), "resolutions": res, "rates": rates, "scales": SCALES})
+    return {"monitors": out}
+
+
+def set_displays(key, args):
+    mon = next((d for d in get_displays()["monitors"] if d["name"] == args[0]), None)
+    if mon is None:
+        raise Bad("no such display")
+    mode, scale = f"{mon['resolution']}@{mon['refresh']}", mon["scale"]
+    if key == "mode":
+        r, _, hz = args[1].partition("@")
+        if r not in mon["rates"] or hz not in mon["rates"][r]:
+            raise Bad("unsupported mode")
+        mode = args[1]
+    elif key == "scale":
+        scale = float(args[1])
+        if scale not in SCALES:
+            raise Bad("unsupported scale")
+    else:
+        raise Bad(key)
+    path = os.path.join(HYPR, "monitors.lua")
+    text = set_monitor(read(path), mon["name"], mode, scale)
+    write(path, text)
+    line = next(l for l in text.splitlines() if l.startswith(f'hl.monitor({{ output = "{mon["name"]}"'))
+    run(["hyprctl", "eval", line])
+
+
+def state(name, default=""):
+    return read(os.path.join(STATE, name)).strip() or default
+
+
+def hexcolour(v):
+    v = v.strip().lstrip("#").lower()
+    if not re.fullmatch(r"[0-9a-f]{6}", v):
+        raise Bad("expected a colour like #2f6fb5")
+    return v
+
+
+def get_wallpaper():
+    cur = state("wallpaper")
+    timer = read(os.path.join(UNITS, SHUFFLE_UNIT + ".timer"))
+    every = re.search(r"OnUnitActiveSec=(\d+)", timer)
+    return {"walls": parse_wallpapers(run(["lyric-menu-list", "wallpapers"], timeout=60)),
+            "folder": os.path.basename(WALLS), "fit": state("wallpaper-fit", "crop"),
+            "fill": state("wallpaper-fill", "000000"), "color": cur[6:] if cur.startswith("color:") else "",
+            "shuffle": int(every.group(1)) if every else 0, "shuffles": SHUFFLES}
+
+
+def save_state(name, value):
+    os.makedirs(STATE, exist_ok=True)
+    write(os.path.join(STATE, name), value + "\n")
+
+
+def set_shuffle(seconds):
+    timer, service = (os.path.join(UNITS, f"{SHUFFLE_UNIT}.{k}") for k in ("timer", "service"))
+    if not seconds:
+        if os.path.exists(timer):
+            run(["systemctl", "--user", "disable", "--now", SHUFFLE_UNIT + ".timer"])
+            for f in (timer, service):
+                if os.path.exists(f):
+                    os.remove(f)
+            run(["systemctl", "--user", "daemon-reload"])
+        return
+    os.makedirs(UNITS, exist_ok=True)
+    write(service, "[Unit]\nDescription=Next wallpaper (System Settings > Wallpaper > Shuffle)\n\n"
+                   "[Service]\nType=oneshot\nExecStart=%h/.local/bin/lyric-shell wallpaper random\n")
+    write(timer, f"[Unit]\nDescription=Shuffle wallpapers\n\n[Timer]\nOnActiveSec={seconds}\n"
+                 f"OnUnitActiveSec={seconds}\n\n[Install]\nWantedBy=timers.target\n")
+    run(["systemctl", "--user", "daemon-reload"])
+    run(["systemctl", "--user", "enable", "--now", SHUFFLE_UNIT + ".timer"])
+    run(["systemctl", "--user", "restart", SHUFFLE_UNIT + ".timer"])
+    run(["lyric-shell", "wallpaper", "random"], timeout=20)
+
+
+def add_photos():
+    out = run(["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=Add Photo",
+               "--file-filter=Images | *.jpg *.jpeg *.png *.webp *.JPG *.JPEG *.PNG *.WEBP"], timeout=900)
+    last = None
+    for src in filter(None, out.splitlines()):
+        if not os.path.isfile(src) or not src.lower().endswith(IMAGE_EXT):
+            continue
+        base, ext = os.path.splitext(os.path.basename(src))
+        dest, n = os.path.join(WALLS, base + ext), 2
+        while os.path.exists(dest):
+            dest, n = os.path.join(WALLS, f"{base}-{n}{ext}"), n + 1
+        shutil.copyfile(src, dest)
+        last = dest
+    if last:
+        set_shuffle(0)
+        run(["lyric-shell", "wallpaper", "set", last], timeout=20)
+
+
+def pick_colour():
+    """zenity's colour chooser -> rrggbb, or "" when cancelled."""
+    rgb = re.search(r"(\d+)\D+(\d+)\D+(\d+)", run(["zenity", "--color-selection", "--title=Color"], timeout=900))
+    return "".join(f"{min(255, int(c)):02x}" for c in rgb.groups()) if rgb else ""
+
+
+def set_wallpaper(key, args):
+    pick(key, ["path", "fit", "fill", "color", "shuffle", "add"])
+    if key == "path":
+        p = os.path.realpath(args[0])
+        if os.path.dirname(p) != os.path.realpath(WALLS) or not os.path.isfile(p):
+            raise Bad("not a wallpaper")
+        set_shuffle(0)
+        run(["lyric-shell", "wallpaper", "set", p], timeout=20)
+    elif key == "fit":
+        save_state("wallpaper-fit", pick(args[0], FITS))
+        run(["lyric-shell", "wallpaper", "restore"], timeout=20)
+    elif key == "fill":
+        v = pick_colour() if args[0] == "pick" else args[0]
+        if not v:
+            return
+        save_state("wallpaper-fill", hexcolour(v))
+        run(["lyric-shell", "wallpaper", "restore"], timeout=20)
+    elif key == "color":
+        v = pick_colour() if args[0] == "pick" else args[0]
+        if not v:
+            return
+        v = hexcolour(v)
+        set_shuffle(0)
+        run(["lyric-shell", "wallpaper", "color", v], timeout=20)
+    elif key == "shuffle":
+        n = int(args[0])
+        set_shuffle(n and pick(n, SHUFFLES))
+    else:
+        add_photos()
+
+
+QS_NOTIF = ["qs", "-c", "lyric", "ipc", "call", "notifications"]
+
+
+def get_notifications():
+    return {"dnd": run(QS_NOTIF + ["dndStatus"]).strip() == "on"}
+
+
+def set_notifications(key, args):
+    pick(key, ["dnd"])
+    if onoff(args[0]) != get_notifications()["dnd"]:
+        run(QS_NOTIF + ["toggleDnd"])
+
+
+def get_sound():
+    s = parse_wpctl_status(run(["wpctl", "status"]))
+    return {"outputs": s["sinks"], "inputs": s["sources"]}
+
+
+def set_sound(key, args):
+    s = get_sound()
+    ids = {d["id"] for d in s["outputs"] + s["inputs"]}
+    node = int(args[0])
+    if node not in ids:
+        raise Bad("no such device")
+    if key == "default":
+        run(["wpctl", "set-default", str(node)])
+    elif key == "volume":
+        run(["wpctl", "set-volume", str(node), f"{min(1.0, max(0.0, float(args[1]))):.2f}"])
+    elif key == "mute":
+        run(["wpctl", "set-mute", str(node), "1" if onoff(args[1]) else "0"])
+    else:
+        raise Bad(key)
+
+
+def idle_path():
+    return os.path.join(HYPR, "hypridle.conf")
+
+
+def get_lockscreen():
+    return dict(parse_idle(get_block(read(idle_path()), "#")), choices=IDLE_TIMES)
+
+
+def set_lockscreen(key, args):
+    vals = parse_idle(get_block(read(idle_path()), "#"))
+    vals[pick(key, ["lock", "display"])] = pick(int(args[0]), IDLE_TIMES)
+    write(idle_path(), put_block(read(idle_path()), idle_conf(vals["lock"], vals["display"]), "#"))
+    spawn(["sh", "-c", "pkill -x hypridle; sleep 0.3; exec uwsm-app -- hypridle"])
+
+
+INPUT_OPTS = {"repeat_rate": "int", "repeat_delay": "int", "sensitivity": "float", "natural_scroll": "bool",
+              "accel_profile": "str", "scroll_factor": "float", "left_handed": "bool", "kb_layout": "str",
+              "kb_options": "str", "numlock_by_default": "bool"}
+STR_DEFAULTS = {"accel_profile": "adaptive", "kb_layout": "us", "kb_options": ""}
+CAPS = {"default": "", "escape": "caps:escape", "ctrl": "ctrl:nocaps", "super": "caps:super",
+        "compose": "compose:caps", "off": "caps:none"}
+
+
+def live_input():
+    vals = {}
+    for k, kind in INPUT_OPTS.items():
+        try:
+            v = json.loads(run(["hyprctl", "getoption", f"input:{k}", "-j"]) or "{}")
+        except ValueError:
+            v = {}
+        v = next((v[t] for t in ("int", "float", "str", "bool") if t in v), None)
+        if kind == "bool":
+            v = bool(v)
+        elif kind == "str":
+            v = v if isinstance(v, str) and v and v != "[[EMPTY]]" else STR_DEFAULTS.get(k, "")
+        elif v is None:
+            v = 0
+        vals[k] = v
+    return vals
+
+
+def set_input(opt, value):
+    path = os.path.join(HYPR, "input.lua")
+    text = read(path)
+    vals = parse_input_lua("\n".join(get_block(text, "--")))
+    vals[opt] = value
+    line = input_lua(vals)
+    write(path, put_block(text, [line], "--"))
+    run(["hyprctl", "eval", line])
+
+
+def get_keyboard():
+    v = live_input()
+    opts = v["kb_options"].split(",")
+    caps = next((k for k, o in CAPS.items() if o and o in opts), "default")
+    return {"rate": v["repeat_rate"], "delay": v["repeat_delay"], "layouts": [l for l in v["kb_layout"].split(",") if l],
+            "allLayouts": [l for l in run(["localectl", "list-x11-keymap-layouts"]).split() if l],
+            "capslock": caps, "numlock": v["numlock_by_default"]}
+
+
+def current_input(opt):
+    vals = parse_input_lua("\n".join(get_block(read(os.path.join(HYPR, "input.lua")), "--")))
+    if opt in vals:
+        return vals[opt]
+    try:
+        return json.loads(run(["hyprctl", "getoption", f"input:{opt}", "-j"]) or "{}").get("str", "")
+    except ValueError:
+        return ""
+
+
+def set_keyboard(key, args):
+    if key == "rate":
+        set_input("repeat_rate", min(100, max(1, int(args[0]))))
+    elif key == "delay":
+        set_input("repeat_delay", min(2000, max(100, int(args[0]))))
+    elif key == "layouts":
+        if not re.fullmatch(r"[a-z]{2,8}(,[a-z]{2,8}){0,7}", args[0]):
+            raise Bad("expected layouts like us,de")
+        set_input("kb_layout", args[0])
+    elif key == "capslock":
+        want = CAPS[pick(args[0], list(CAPS))]
+        keep = [o for o in current_input("kb_options").split(",") if o and o not in CAPS.values()]
+        set_input("kb_options", ",".join(([want] if want else []) + keep))
+    elif key == "numlock":
+        set_input("numlock_by_default", onoff(args[0]))
+    elif key == "shortcuts":
+        spawn(["lyric-util", "keys"])
+    else:
+        raise Bad(key)
+
+
+def get_mouse():
+    v = live_input()
+    return {"speed": v["sensitivity"], "natural": v["natural_scroll"], "acceleration": v["accel_profile"] != "flat",
+            "scroll": v["scroll_factor"] or 1.0, "lefthanded": v["left_handed"]}
+
+
+def set_mouse(key, args):
+    if key == "speed":
+        set_input("sensitivity", round(min(1.0, max(-1.0, float(args[0]))), 2))
+    elif key == "natural":
+        set_input("natural_scroll", onoff(args[0]))
+    elif key == "acceleration":
+        set_input("accel_profile", "adaptive" if onoff(args[0]) else "flat")
+    elif key == "scroll":
+        set_input("scroll_factor", round(min(5.0, max(0.1, float(args[0]))), 2))
+    elif key == "lefthanded":
+        set_input("left_handed", onoff(args[0]))
+    else:
+        raise Bad(key)
+
+
+# ---- Keyboard Shortcuts --------------------------------------------------------------------
+# Single-line `o.bind("KEYS", "Desc", action...)` calls in hypr/lyric/bindings/*.lua and hypr/bindings.lua.
+# Changes live in shortcuts.json (state) and are rendered as a marked block at the end of hypr/bindings.lua:
+# hl.unbind for moved/disabled keys, then each new bind wrapped in pcall so one bad line can't break the config.
+BIND_LINE = re.compile(r'^\s*o\.bind\("([^"]+)",\s*"([^"]*)",\s*(.*)\)\s*$')
+KEY_TOKEN = re.compile(r"^[A-Za-z0-9_]+$")
+LUA_OK = {"hl", "o", "true", "false", "nil", "and", "or", "not"}
+
+
+def shortcuts_path():
+    return os.path.join(STATE, "shortcuts.json")
+
+
+def load_shortcuts():
+    try:
+        d = json.loads(read(shortcuts_path()) or "{}")
+    except ValueError:
+        d = {}
+    return {"changed": d.get("changed", {}), "disabled": d.get("disabled", []), "added": d.get("added", [])}
+
+
+def check_keys(k):
+    toks = [t.strip() for t in k.split("+")]
+    if not toks or len(toks) > 5 or not all(KEY_TOKEN.match(t) for t in toks):
+        raise Bad(f"bad shortcut {k!r}")
+    return " + ".join(toks)
+
+
+def copyable(action):
+    """True when ACTION only uses hl./o. calls, literals and table keys (no file-local variables)."""
+    bare = re.sub(r'"(\\.|[^"\\])*"', '""', action)
+    for mt in re.finditer(r"(?<![\w.])([A-Za-z_]\w*)", bare):
+        name, rest = mt.group(1), bare[mt.end():]
+        if name in LUA_OK or re.match(r"\s*=(?!=)", rest):
+            continue
+        return False
+    return True
+
+
+def default_binds():
+    files = sorted((os.path.join(HYPR, "lyric", "bindings", f), f[:-4].capitalize())
+                   for f in (os.listdir(os.path.join(HYPR, "lyric", "bindings"))
+                             if os.path.isdir(os.path.join(HYPR, "lyric", "bindings")) else []) if f.endswith(".lua"))
+    files.append((os.path.join(HYPR, "bindings.lua"), "Personal"))
+    out = []
+    for path, cat in files:
+        text = read(path)
+        if path.endswith("/bindings.lua"):
+            lines = text.splitlines()
+            if f"-- {BEGIN}" in lines:
+                lines = lines[:lines.index(f"-- {BEGIN}")]
+            text = "\n".join(lines)
+        for line in text.splitlines():
+            mt = BIND_LINE.match(line)
+            if mt and '"' not in mt.group(1):
+                out.append({"keys": mt.group(1), "desc": mt.group(2), "action": mt.group(3), "category": cat,
+                            "editable": copyable(mt.group(3))})
+    return out
+
+
+def get_shortcuts():
+    st, rows = load_shortcuts(), []
+    for b in default_binds():
+        rows.append({"keys": st["changed"].get(b["keys"], b["keys"]), "default": b["keys"], "desc": b["desc"],
+                     "category": b["category"], "editable": b["editable"], "custom": False,
+                     "enabled": b["keys"] not in st["disabled"]})
+    for a in st["added"]:
+        rows.append({"keys": a["keys"], "default": a["keys"], "desc": a["desc"], "category": "Custom", "editable": True,
+                     "custom": True, "enabled": True, "command": a["cmd"]})
+    cats = list(dict.fromkeys(r["category"] for r in rows))
+    return {"binds": rows, "categories": cats}
+
+
+def lua_str(v):
+    return json.dumps(v, ensure_ascii=False)
+
+
+def write_shortcuts(st):
+    os.makedirs(STATE, exist_ok=True)
+    write(shortcuts_path(), json.dumps(st, indent=2) + "\n")
+    binds = {b["keys"]: b for b in default_binds()}
+    body = []
+    for k in st["disabled"]:
+        body.append(f"hl.unbind({lua_str(k)})")
+    for old, new in st["changed"].items():
+        b = binds.get(old)
+        if not b or old in st["disabled"]:
+            continue
+        body.append(f"hl.unbind({lua_str(old)})")
+        body.append(f"pcall(function() o.bind({lua_str(new)}, {lua_str(b['desc'])}, {b['action']}) end)")
+    for a in st["added"]:
+        body.append(f"pcall(function() o.bind({lua_str(a['keys'])}, {lua_str(a['desc'])}, {lua_str(a['cmd'])}) end)")
+    path = os.path.join(HYPR, "bindings.lua")
+    text = read(path)
+    write(path, put_block(text, body, "--") if body else drop_block(text, "--"))
+    run(["hyprctl", "reload"])
+
+
+def drop_block(text, cc):
+    lines = text.splitlines()
+    if f"{cc} {BEGIN}" in lines and f"{cc} {END}" in lines:
+        a, b = lines.index(f"{cc} {BEGIN}"), lines.index(f"{cc} {END}")
+        del lines[a:b + 1]
+        while lines and not lines[-1].strip():
+            lines.pop()
+    return "\n".join(lines) + "\n" if lines else ""
+
+
+def set_shortcuts(key, args):
+    st = load_shortcuts()
+    binds = {b["keys"]: b for b in default_binds()}
+    if key == "rebind":
+        old, new = args[0], check_keys(args[1])
+        if old not in binds or not binds[old]["editable"]:
+            raise Bad("that shortcut can't be changed here")
+        if new == old:
+            st["changed"].pop(old, None)
+        else:
+            st["changed"][old] = new
+    elif key in ("disable", "enable"):
+        if args[0] not in binds:
+            raise Bad("unknown shortcut")
+        st["disabled"] = [k for k in st["disabled"] if k != args[0]] + ([args[0]] if key == "disable" else [])
+    elif key == "reset":
+        if args[0] == "all":
+            st = {"changed": {}, "disabled": [], "added": []}
+        else:
+            st["changed"].pop(args[0], None)
+            st["disabled"] = [k for k in st["disabled"] if k != args[0]]
+    elif key == "add":
+        keys, desc, cmd = check_keys(args[0]), args[1].strip(), args[2].strip()
+        if not desc or not cmd or '"' in desc or "\n" in cmd:
+            raise Bad("give the shortcut a name and a command")
+        st["added"] = [a for a in st["added"] if a["keys"] != keys] + [{"keys": keys, "desc": desc, "cmd": cmd}]
+    elif key == "remove":
+        st["added"] = [a for a in st["added"] if a["keys"] != args[0]]
+    else:
+        raise Bad(key)
+    write_shortcuts(st)
+
+
+# ---- Animations -----------------------------------------------------------------------------
+ANIM_SPEEDS = [0.5, 0.75, 1, 1.5, 2, 3]       # x faster; Hyprland speed is a duration, so it is divided
+ANIM_LINE = re.compile(r'^hl\.animation\(\{\s*leaf\s*=\s*"(\w+)".*speed\s*=\s*([\d.]+)')
+
+
+def get_animations():
+    return {"enabled": state("animations-enabled", "on") == "on",
+            "speed": float(state("animations-speed", "1")) if state("animations-speed", "1") != "1" else 1,
+            "speeds": ANIM_SPEEDS}
+
+
+def write_animations(enabled, speed):
+    save_state("animations-enabled", "on" if enabled else "off")
+    save_state("animations-speed", num(speed))
+    path = os.path.join(HYPR, "looknfeel.lua")
+    mine = drop_block(read(path), "--")
+    leaves = {}
+    for text in (read(os.path.join(HYPR, "lyric", "looknfeel.lua")), mine):
+        for line in text.splitlines():
+            mt = ANIM_LINE.match(line.strip())
+            if mt:
+                leaves[mt.group(1)] = line.strip()
+    body = [] if enabled else ["hl.config({ animations = { enabled = false } })"]
+    if enabled and speed != 1:
+        for line in leaves.values():
+            body.append(re.sub(r"speed\s*=\s*([\d.]+)",
+                               lambda mt: f"speed = {num(round(float(mt.group(1)) / speed, 2))}", line))
+    write(path, put_block(mine, body, "--") if body else mine)
+    run(["hyprctl", "reload"])
+
+
+def set_animations(key, args):
+    cur = get_animations()
+    if key == "enabled":
+        write_animations(onoff(args[0]), cur["speed"])
+    elif key == "speed":
+        write_animations(cur["enabled"], pick(float(args[0]), ANIM_SPEEDS))
+    elif key == "reset":
+        write_animations(True, 1)
+    else:
+        raise Bad(key)
+
+
+# ---- menu bar (qs -c lyric Bar.qml watches menubar.json) ----------------------------------
+
+MENUBAR = os.path.join(STATE, "menubar.json")
+AI_CACHE = os.path.join(HOME, ".cache/lyric/ai-usage.json")   # lyric-ai-usage's last result; read, never refreshed
+# Built-in items: name, symbolic icon (the robot is drawn by the bar), what it shows.
+BUILTINS = {
+    "ai": {"name": "AI Usage", "icon": "robot", "about": "Claude and Codex plan limits with reset times"},
+    "cpu": {"name": "CPU", "icon": "cpu", "about": "Processor load and the busiest processes"},
+    "memory": {"name": "Memory", "icon": "computer-chip", "about": "Memory in use and the biggest processes"},
+    "nowplaying": {"name": "Now Playing", "icon": "audio-headphones", "about": "The playing track, with playback controls"},
+    "vpn": {"name": "VPN", "icon": "network-vpn", "about": "Shown while a VPN is connected"},
+    "caffeine": {"name": "Stay Awake", "icon": "display-brightness", "about": "Pause the idle lock and screen off"},
+    "weather": {"name": "Weather", "icon": "weather-few-clouds", "about": "Current temperature from wttr.in"},
+    "toolkit": {"name": "Toolkit", "icon": "applications-utilities", "about": "Colour picker, text from screen, screenshots, notes and the other Toolkit tools"},
+}
+CUSTOM_ICONS = ["utilities-terminal", "system-run", "applications-system", "applications-utilities", "folder",
+                "user-home", "starred", "emblem-favorite", "bookmark-new", "mail-unread", "camera-photo",
+                "applications-games", "applications-science", "audio-headphones", "media-playback-start",
+                "preferences-system-time", "alarm", "speedometer", "drive-harddisk-solidstate", "weather-clear",
+                "night-light", "emoji-objects", "power-profile-performance"]
+CLOCK_KEYS = {"weekday": True, "date": True, "h24": False, "seconds": False}
+
+
+def menubar_state():
+    try:
+        s = json.loads(read(MENUBAR))
+    except ValueError:
+        s = {}
+    if not isinstance(s, dict):
+        s = {}
+    items = [i for i in s.get("items", []) if isinstance(i, dict) and
+             (i.get("id") in BUILTINS or i.get("custom"))] if isinstance(s.get("items"), list) else None
+    s["items"] = items if items is not None else [{"id": "ai", "shown": True}]
+    return s
+
+
+def save_menubar(s):
+    os.makedirs(os.path.dirname(MENUBAR), exist_ok=True)
+    write(MENUBAR, json.dumps(s, indent=2) + "\n")
+
+
+def get_menubar():
+    s = menubar_state()
+    items = []
+    for i in s["items"]:
+        if i.get("custom"):
+            items.append({"id": i["id"], "custom": True, "shown": i.get("shown", True), "name": i.get("name", ""),
+                          "icon": i.get("icon", "system-run"), "command": i.get("command", ""),
+                          "poll": i.get("poll", ""), "interval": i.get("interval", 60)})
+        else:
+            items.append(dict(BUILTINS[i["id"]], id=i["id"], shown=i.get("shown", True), custom=False))
+    have = {i["id"] for i in items}
+    clock = s.get("clock") if isinstance(s.get("clock"), dict) else {}
+    return {"items": items,
+            "available": [dict(b, id=k) for k, b in BUILTINS.items() if k not in have],
+            "clock": {k: bool(clock.get(k, d)) for k, d in CLOCK_KEYS.items()},
+            "ai": {"percent": bool((s.get("ai") or {}).get("percent", False))},
+            "weather": {"units": (s.get("weather") or {}).get("units", "c"),
+                        "place": (s.get("weather") or {}).get("place", "")},
+            "icons": CUSTOM_ICONS, "path": MENUBAR, "usage": ai_usage()}
+
+
+def ai_usage():
+    try:
+        u = json.loads(read(AI_CACHE))
+    except ValueError:
+        return None
+    return u if isinstance(u, dict) else None
+
+
+def custom_fields(args):
+    name, icon, command, poll, interval = (args + [""] * 5)[:5]
+    name, command, poll = name.strip(), command.strip(), poll.strip()
+    if not name or len(name) > 40 or "\n" in name:
+        raise Bad("needs a name")
+    if icon not in CUSTOM_ICONS:
+        raise Bad(f"icon {icon!r} is not offered")
+    if not command and not poll:
+        raise Bad("needs a click command or a command to show")
+    return {"name": name, "icon": icon, "command": command, "poll": poll,
+            "interval": min(3600, max(2, int(float(interval or 60))))}
+
+
+def set_menubar(key, args):
+    s = menubar_state()
+    items = s["items"]
+    find = lambda i: next((x for x in items if x.get("id") == i), None)
+
+    def need(i):
+        it = find(i)
+        if not it:
+            raise Bad(f"no item {i!r}")
+        return it
+
+    if key == "show":
+        it = need(args[0])
+        it["shown"] = onoff(args[1])
+    elif key == "move":
+        it = need(args[0])
+        items.remove(it)
+        items.insert(max(0, min(len(items), int(args[1]))), it)
+    elif key == "add":
+        if args[0] not in BUILTINS or find(args[0]):
+            raise Bad(f"can't add {args[0]!r}")
+        items.append({"id": args[0], "shown": True})
+    elif key == "add-custom":
+        n = 1
+        while find(f"custom-{n}"):
+            n += 1
+        items.append(dict(custom_fields(args), id=f"custom-{n}", custom=True, shown=True))
+    elif key == "edit-custom":
+        it = find(args[0])
+        if not it or not it.get("custom"):
+            raise Bad("no such custom item")
+        it.update(custom_fields(args[1:]))
+    elif key == "remove":
+        it = need(args[0])
+        items.remove(it)
+    elif key == "clock":
+        s.setdefault("clock", {})[pick(args[0], list(CLOCK_KEYS))] = onoff(args[1])
+    elif key == "ai-percent":
+        s.setdefault("ai", {})["percent"] = onoff(args[0])
+    elif key == "weather-units":
+        s.setdefault("weather", {})["units"] = pick(args[0], ["c", "f"])
+    elif key == "weather-place":
+        place = " ".join(args).strip()
+        if not re.fullmatch(r"[\w ,.'-]{0,60}", place):
+            raise Bad("a place is a city name, e.g. Toronto")
+        s.setdefault("weather", {})["place"] = place
+    elif key == "reset":
+        s = {k: v for k, v in s.items() if k not in ("items", "clock", "ai", "weather")}
+        s["items"] = [{"id": "ai", "shown": True}]
+    else:
+        raise Bad(key)
+    save_menubar(s)
+
+
+PANES = {name: (globals()[f"get_{name}"], globals().get(f"set_{name}"))
+         for name in ["about", "storage", "update", "wifi", "bluetooth", "network", "energy", "appearance", "dock",
+                      "displays", "wallpaper", "notifications", "sound", "lockscreen", "keyboard", "mouse",
+                      "shortcuts", "animations", "menubar"]}
+
+
+def _toolkit_panes():
+    """System Settings > Toolkit panes come from ~/.local/bin/lyric-toolkit (~/claude/archy-cleanup/toolkit)."""
+    import importlib.machinery
+    import importlib.util
+    path = os.path.join(HOME, ".local/bin/lyric-toolkit")
+    if not os.path.exists(path):
+        return {}
+    loader = importlib.machinery.SourceFileLoader("lyric_toolkit", path)
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("lyric_toolkit", loader))
+    loader.exec_module(mod)
+    return {name: ((lambda n=name: mod.get_pane(n)), (lambda k, a, n=name: mod.set_pane(n, k, a)))
+            for name in mod.PANES if name not in PANES}
+
+
+PANES.update(_toolkit_panes())
+
+
+def main(argv):
+    if len(argv) < 2 or argv[0] not in ("get", "set") or argv[1] not in PANES:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    getter, setter = PANES[argv[1]]
+    if argv[0] == "set":
+        try:
+            if setter is None or len(argv) < 3:
+                raise Bad("nothing to set")
+            setter(argv[2], argv[3:])
+        except (Bad, ValueError, IndexError) as e:
+            print(f"lyric-settings-data: {e}", file=sys.stderr)
+            return 2
+    print(json.dumps(getter(), ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

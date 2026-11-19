@@ -1,0 +1,6 @@
+/* ~/.config/gtk-4.0/gtk.css paints every `window` and `.view` solid, which makes Ghostty opaque.
+   Ghostty's window carries the `window` class, so these more specific selectors win at the same
+   (user) priority and let background-opacity show. No backdrop-filter: GTK then asks Hyprland
+   for no blur, so the wallpaper behind stays sharp. */
+window.window,
+window.window .view { background-color: transparent; background-image: none; }

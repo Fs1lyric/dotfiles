@@ -1,93 +1,43 @@
-# Main background, empty for terminal default, need to be empty if you want transparent background
-theme[main_bg]="#1c1c1e"
-
-# Main text color
-theme[main_fg]="#e5e5ea"
-
-# Title color for boxes
-theme[title]="#e5e5ea"
-
-# Highlight color for keyboard shortcuts
-theme[hi_fg]="#0a84ff"
-
-# Background color of selected item in processes box
-theme[selected_bg]="#3a3a3c"
-
-# Foreground color of selected item in processes box
-theme[selected_fg]="#0a84ff"
-
-# Color of inactive/disabled text
-theme[inactive_fg]="#48484a"
-
-# Color of text appearing on top of graphs, i.e uptime and current network graph scaling
-theme[graph_text]="#f2f2f7"
-
-# Background color of the percentage meters
-theme[meter_bg]="#3a3a3c"
-
-# Misc colors for processes box including mini cpu graphs, details memory graph and details status text
-theme[proc_misc]="#f2f2f7"
-
-# CPU, Memory, Network, Proc box outline colors
-theme[cpu_box]="#bf5af2"
-theme[mem_box]="#30d158"
-theme[net_box]="#ff453a"
-theme[proc_box]="#0a84ff"
-
-# Box divider line and small boxes line color
-theme[div_line]="#48484a"
-
-# Temperature graph color (Green -> Yellow -> Red)
-theme[temp_start]="#30d158"
-theme[temp_mid]="#ffd60a"
-theme[temp_end]="#ff453a"
-
-# CPU graph colors (Teal -> Blue -> Magenta)
-theme[cpu_start]="#64d2ff"
-theme[cpu_mid]="#0a84ff"
-theme[cpu_end]="#bf5af2"
-
-# Mem/Disk free meter
-theme[free_start]="#bf5af2"
-theme[free_mid]="#0a84ff"
-theme[free_end]="#64d2ff"
-
-# Mem/Disk cached meter
-theme[cached_start]="#0a84ff"
-theme[cached_mid]="#64d2ff"
-theme[cached_end]="#bf5af2"
-
-# Mem/Disk available meter
-theme[available_start]="#ffd60a"
-theme[available_mid]="#ff453a"
-theme[available_end]="#ff453a"
-
-# Mem/Disk used meter (Green -> Teal -> Blue)
-theme[used_start]="#30d158"
-theme[used_mid]="#64d2ff"
-theme[used_end]="#0a84ff"
-
-# Download graph colors
-theme[download_start]="#ffd60a"
-theme[download_mid]="#ff453a"
-theme[download_end]="#ff453a"
-
-# Upload graph colors (Green -> Teal -> Blue)
-theme[upload_start]="#30d158"
-theme[upload_mid]="#64d2ff"
-theme[upload_end]="#0a84ff"
-
-# Process box color gradient for threads, mem and cpu usage
-theme[process_start]="#64d2ff"
-theme[process_mid]="#0a84ff"
-theme[process_end]="#bf5af2"
-
-# Graph gradient colors (spectrum shades from background to foreground)
-theme[gradient_color_0]="#1c1c1e"
-theme[gradient_color_1]="#2c2c2e"
-theme[gradient_color_2]="#3a3a3c"
-theme[gradient_color_3]="#48484a"
-theme[gradient_color_4]="#8e8e93"
-theme[gradient_color_5]="#e5e5ea"
-theme[gradient_color_6]="#f2f2f7"
-theme[gradient_color_7]="#ffffff"
+# Fluid
+theme[main_bg]="#111417"
+theme[main_fg]="#e3e4da"
+theme[title]="#e3e4da"
+theme[hi_fg]="#d7e59b"
+theme[selected_bg]="#1b1f23"
+theme[selected_fg]="#d7e59b"
+theme[inactive_fg]="#878880"
+theme[graph_text]="#e3e4da"
+theme[meter_bg]="#1b1f23"
+theme[proc_misc]="#d7e59b"
+theme[cpu_box]="#d7e59b"
+theme[mem_box]="#cfe3a8"
+theme[net_box]="#f2a7a7"
+theme[proc_box]="#a9b8e8"
+theme[div_line]="#3a3f45"
+theme[temp_start]="#cfe3a8"
+theme[temp_mid]="#e8d98a"
+theme[temp_end]="#f2a7a7"
+theme[cpu_start]="#c2e6d6"
+theme[cpu_mid]="#a9b8e8"
+theme[cpu_end]="#c8a8e0"
+theme[free_start]="#c8a8e0"
+theme[free_mid]="#d7e59b"
+theme[free_end]="#a9b8e8"
+theme[cached_start]="#c2e6d6"
+theme[cached_mid]="#a9b8e8"
+theme[cached_end]="#d7e59b"
+theme[available_start]="#f0c08a"
+theme[available_mid]="#f2a7a7"
+theme[available_end]="#c8a8e0"
+theme[used_start]="#cfe3a8"
+theme[used_mid]="#c2e6d6"
+theme[used_end]="#a9b8e8"
+theme[download_start]="#f0c08a"
+theme[download_mid]="#f2a7a7"
+theme[download_end]="#c8a8e0"
+theme[upload_start]="#cfe3a8"
+theme[upload_mid]="#c2e6d6"
+theme[upload_end]="#a9b8e8"
+theme[process_start]="#c2e6d6"
+theme[process_mid]="#d7e59b"
+theme[process_end]="#c8a8e0"

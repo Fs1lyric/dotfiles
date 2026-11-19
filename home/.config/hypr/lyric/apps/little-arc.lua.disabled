@@ -1,0 +1,7 @@
+-- Little Arc: small floating Helium window for quick lookups (SUPER + ALT + T).
+-- Matches the launcher page's title at open time; the window keeps its rules after navigating.
+o.window({ tag = "chromium-based-browser", title = "^Little Arc$" }, {
+  float = true,
+  size = { 960, 640 },
+  center = true,
+})

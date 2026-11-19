@@ -3,11 +3,13 @@
   // Fields: icon, label, action (shell command), target (another id),
   // provider (apps | power-profiles), aliases,
   // when (hide row unless this succeeds), checked (append ✓ when it succeeds).
+  "setup": {"icon":"󰒓","label":"System Settings","aliases":["settings","preferences"]},
+
   "apps": {"icon":"󰀻","label":"Apps","provider":"apps"},
 
   "capture": {"icon":"󰄀","label":"Capture"},
-  "capture.region": {"icon":"󰩭","label":"Screenshot region","action":"noctalia msg screenshot-region"},
-  "capture.full": {"icon":"󰍹","label":"Screenshot screen","action":"noctalia msg screenshot-fullscreen"},
+  "capture.region": {"icon":"󰩭","label":"Screenshot region","action":"lyric-shell screenshot region"},
+  "capture.full": {"icon":"󰍹","label":"Screenshot screen","action":"lyric-shell screenshot full"},
   "capture.record": {"icon":"󰑊","label":"Record region","action":"lyric-record region"},
   "capture.record-sound": {"icon":"󰍬","label":"Record region with sound","action":"lyric-record region --sound"},
   "capture.record-stop": {"icon":"󰓛","label":"Stop recording","when":"pgrep -x gpu-screen-reco","action":"lyric-record stop"},
@@ -16,23 +18,22 @@
 
   "toggle": {"icon":"󰔡","label":"Toggle"},
   "toggle.nightlight": {"icon":"󰖔","label":"Night light","action":"lyric-util nightlight"},
-  "toggle.idle": {"icon":"󰒲","label":"Stay awake","action":"noctalia msg caffeine-toggle"},
-  "toggle.dnd": {"icon":"󰂛","label":"Do not disturb","checked":"[[ $(noctalia msg notification-dnd-status) == on ]]","action":"noctalia msg notification-dnd-toggle"},
+  "toggle.idle": {"icon":"󰒲","label":"Stay awake","checked":"[[ $(lyric-shell caffeine status) == on ]]","action":"lyric-shell caffeine toggle"},
+  "toggle.dnd": {"icon":"󰂛","label":"Do not disturb","action":"qs -c lyric ipc call notifications toggleDnd"},
   "toggle.gaps": {"icon":"󱂬","label":"Window gaps","action":"lyric-window toggle window-no-gaps"},
   "toggle.square": {"icon":"󰹑","label":"Single-window square aspect","action":"lyric-window toggle single-window-aspect-ratio"},
 
   "style": {"icon":"󰏘","label":"Style","aliases":["theme","background"]},
-  "style.wallpaper": {"icon":"󰋩","label":"Wallpaper","action":"noctalia msg panel-toggle wallpaper"},
-  "style.random": {"icon":"󰒝","label":"Random wallpaper","action":"noctalia msg wallpaper-random"},
-  "style.scheme": {"icon":"󰢵","label":"Colour scheme","action":"noctalia msg settings-open"},
+  "style.wallpaper": {"icon":"󰋩","label":"Wallpaper","action":"qs -c lyric ipc call wallpaper toggle"},
+  "style.random": {"icon":"󰒝","label":"Random wallpaper","action":"lyric-shell wallpaper random"},
+  "style.scheme": {"icon":"󰢵","label":"Colour scheme","action":"lyric-launch editor ~/.config/lyric-theme/colors.toml"},
 
   "remind": {"icon":"󰀠","label":"Reminders"},
   "remind.set": {"icon":"󰀠","label":"Set reminder","action":"lyric-util remind"},
   "remind.show": {"icon":"󰋚","label":"Show reminders","action":"lyric-util reminders"},
   "remind.clear": {"icon":"󰩺","label":"Clear reminders","action":"lyric-util clear-reminders"},
 
-  "setup": {"icon":"󰒓","label":"Setup"},
-  "setup.quick": {"icon":"󰖩","label":"Wi-Fi, Bluetooth, audio","aliases":["network","audio","bluetooth"],"action":"noctalia msg panel-toggle control-center"},
+  "setup.quick": {"icon":"󰖩","label":"Wi-Fi, Bluetooth, audio","aliases":["network","audio","bluetooth"],"action":"qs -c lyric ipc call panel toggle control"},
   "setup.network": {"icon":"󰛳","label":"Network (nmtui)","action":"lyric-launch tui --app-id=lyric.terminal nmtui"},
   "setup.power": {"icon":"󰌪","label":"Power profile","provider":"power-profiles"},
   "setup.monitors": {"icon":"󰍹","label":"Monitors","action":"lyric-launch editor ~/.config/hypr/monitors.lua"},
@@ -65,7 +66,7 @@
   "learn.arch": {"icon":"󰣇","label":"Arch wiki","action":"lyric-launch webapp https://wiki.archlinux.org/"},
 
   "system": {"icon":"󰐥","label":"System","aliases":["power-menu"]},
-  "system.lock": {"icon":"󰌾","label":"Lock","action":"noctalia msg session lock"},
+  "system.lock": {"icon":"󰌾","label":"Lock","action":"loginctl lock-session"},
   "system.suspend": {"icon":"󰒲","label":"Suspend","action":"systemctl suspend"},
   "system.logout": {"icon":"󰍃","label":"Log out","action":"uwsm stop"},
   "system.reboot": {"icon":"󰜉","label":"Reboot","action":"systemctl reboot"},

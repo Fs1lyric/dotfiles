@@ -9,7 +9,24 @@ if not (hl.plugin and hl.plugin.hyprbars) then
   return
 end
 
-local maximize = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })']]
+-- A theme with its own title bars (~/.config/lyric-theme/hyprbars.lua) replaces the traffic lights.
+local theme_bars = os.getenv("HOME") .. "/.config/lyric-theme/hyprbars.lua"
+if io.open(theme_bars, "r") then
+  dofile(theme_bars)
+  return
+end
+
+-- System Settings > Toolkit > Input Tweaks picks maximized or fullscreen (~/.local/state/lyric/green-button).
+local green_mode = "maximized"
+do
+  local f = io.open(os.getenv("HOME") .. "/.local/state/lyric/green-button", "r")
+  if f then
+    local v = f:read("*l")
+    f:close()
+    if v == "fullscreen" then green_mode = "fullscreen" end
+  end
+end
+local maximize = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "]] .. green_mode .. [[", action = "toggle" })']]
 
 hl.config({
   plugin = {
@@ -40,13 +57,6 @@ hl.plugin.hyprbars.add_button({
   size = 12,
   icon = "×",
   action = "hyprctl dispatch 'hl.dsp.window.close()'",
-})
-hl.plugin.hyprbars.add_button({
-  bg_color = "rgb(febc2e)",
-  fg_color = "rgb(5a3c00)",
-  size = 12,
-  icon = "−",
-  action = [[hyprctl dispatch 'hl.dsp.window.move({ workspace = "special:scratchpad", follow = false })']],
 })
 hl.plugin.hyprbars.add_button({
   bg_color = "rgb(28c840)",

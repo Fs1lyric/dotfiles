@@ -55,3 +55,13 @@
 -- Enable touchpad gestures for moving focus (helpful on scrolling layout).
 -- hl.gesture({ fingers = 3, direction = "left", action = function() hl.dispatch(hl.dsp.focus({ direction = "l" })) end })
 -- hl.gesture({ fingers = 3, direction = "right", action = function() hl.dispatch(hl.dsp.focus({ direction = "r" })) end })
+
+-- Faster mouse-wheel scrolling everywhere (default 1.0).
+hl.config({ input = { scroll_factor = 3.5 } })
+
+-- Keep the pointer at the dock when minimizing or restoring changes focus.
+hl.config({ cursor = { no_warps = true } })
+
+-- >>> lyric-settings (System Settings writes this block)
+hl.config({ input = { accel_profile = "flat", natural_scroll = false, repeat_delay = 180, repeat_rate = 60, sensitivity = 1 } })
+-- <<< lyric-settings

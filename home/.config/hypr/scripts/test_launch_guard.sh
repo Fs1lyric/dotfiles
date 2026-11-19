@@ -1,0 +1,1 @@
+/home/lyric/.local/share/lyric/rices/pill/configs/hypr/scripts/test_launch_guard.sh

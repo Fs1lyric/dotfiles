@@ -25,22 +25,22 @@ o.window("dev.tensaku.Tensaku", { center = true })
 o.window("omacalc", { float = true })
 
 
--- No transparency on media windows.
+-- No transparency on media windows, games and game streaming.
+local solid = "^(zoom|vlc|mpv|org.kde.kdenlive|com.obsproject.Studio|com.github.PintaProject.Pinta|imv|org.gnome.NautilusPreviewer"
+  .. "|io.github.celluloid_player.Celluloid|org.kde.haruna|org.gnome.Totem|com.stremio.stremio|FreeTube"
+  .. "|steam_app_.*|gamescope|[Mm]inecraft.*|com.moonlight_stream.Moonlight|GeForceNOW)$"
+o.window(solid, {
+  tag = "-default-opacity",
+})
 o.window(
-  "^(zoom|vlc|mpv|org.kde.kdenlive|com.obsproject.Studio|com.github.PintaProject.Pinta|imv|org.gnome.NautilusPreviewer)$",
-  {
-    tag = "-default-opacity",
-  }
-)
-o.window(
-  "^(zoom|vlc|mpv|org.kde.kdenlive|com.obsproject.Studio|com.github.PintaProject.Pinta|imv|org.gnome.NautilusPreviewer)$",
+  solid,
   {
     opacity = "1 1",
   }
 )
 
 -- Popped window rounding.
-o.window({ tag = "pop" }, { rounding = 8 })
+o.window({ tag = "pop" }, { rounding = 0 })
 
 -- Prevent idle while open.
 o.window({ tag = "noidle" }, { idle_inhibit = "always" })

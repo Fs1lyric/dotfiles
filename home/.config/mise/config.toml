@@ -9,6 +9,7 @@ opencode = "latest"
 pi = "latest"
 "pipx:hermes-agent" = { version = "latest", extras = "all" }
 python = "latest"
+rust = "stable"
 
 [settings.upgrade]
 auto_prune = false

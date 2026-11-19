@@ -1,0 +1,129 @@
+#!/bin/bash
+# Desktop-shell actions that sit outside the Quickshell bar (qs -c lyric).
+#   brightness up|down N | set N    monitor brightness over DDC, with the OSD
+#   screenshot region|full          grim + slurp, saved to ~/Pictures and copied
+#   caffeine toggle|status          block idle locking (systemd idle inhibitor)
+#   wallpaper set PATH | color RRGGBB | random | pick | restore
+#   clipboard                       cliphist history picker
+#   emoji                           emoji picker, types and copies the choice
+#   lock                            lock the screen (hyprlock)
+
+note() { notify-send -u low -a Desktop "$@"; }
+run=${XDG_RUNTIME_DIR:-/tmp}
+state=${XDG_STATE_HOME:-$HOME/.local/state}/lyric
+walls="$HOME/Wallpapers for desktop"
+mkdir -p "$state"
+
+case ${1:-} in
+brightness)
+  # ddcutil is slow (~0.3s a call), so key repeats only move a cached target and
+  # one background writer applies whatever the latest target is.
+  cache=$run/lyric-brightness
+  [[ -s $cache ]] || ddcutil getvcp 10 --brief 2>/dev/null | awk '{print $4}' > "$cache"
+  now=$(<"$cache"); now=${now:-100}
+  case ${2:-} in
+    up) target=$((now + ${3:-5})) ;;
+    down) target=$((now - ${3:-5})) ;;
+    set) target=${3:-100} ;;
+    *) echo "usage: lyric-shell brightness up|down N | set N" >&2; exit 1 ;;
+  esac
+  ((target > 100)) && target=100; ((target < 1)) && target=1
+  echo "$target" > "$cache"
+  qs -c lyric ipc call osd brightness "$target" >/dev/null 2>&1
+  (
+    flock -n 9 || exit 0
+    applied=
+    while [[ $(<"$cache") != "$applied" ]]; do
+      applied=$(<"$cache")
+      ddcutil setvcp 10 "$applied" --noverify >/dev/null 2>&1
+    done
+  ) 9>"$run/lyric-brightness.lock" &
+  ;;
+screenshot)
+  file="$HOME/Pictures/screenshot-$(date +%F_%H-%M-%S).png"
+  case ${2:-region} in
+    region) geometry=$(slurp -d -b 0a0a0a66 -c ffffffff -w 1) || exit 0
+            grim -g "$geometry" "$file" ;;
+    full) grim "$file" ;;
+  esac || exit 1
+  wl-copy < "$file"
+  action=$(notify-send -a Screenshot -i "$file" -A open=Open -A folder="Show in folder" "Screenshot saved" "Copied to the clipboard")
+  case $action in
+    open) xdg-open "$file" ;;
+    folder) xdg-open "$(dirname "$file")" ;;
+  esac &
+  ;;
+caffeine)
+  pidfile=$run/lyric-caffeine.pid
+  on() { [[ -s $pidfile ]] && kill -0 "$(<"$pidfile")" 2>/dev/null; }
+  case ${2:-toggle} in
+    status) on && echo on || echo off ;;
+    toggle)
+      if on; then
+        kill "$(<"$pidfile")"; rm -f "$pidfile"; note "Stay awake off" "The screen will lock when idle again"
+      else
+        systemd-inhibit --what=idle --who=lyric --why="Stay awake" sleep infinity &
+        echo $! > "$pidfile"; note "Stay awake on" "The screen won't lock or sleep when idle"
+      fi ;;
+  esac
+  ;;
+wallpaper)
+  pgrep -x awww-daemon >/dev/null || { awww-daemon >/dev/null 2>&1 & sleep 0.5; }
+  # System Settings > Wallpaper writes these: awww --resize mode and the padding colour.
+  fit=$(cat "$state/wallpaper-fit" 2>/dev/null); fit=${fit:-crop}
+  fill=$(cat "$state/wallpaper-fill" 2>/dev/null); fill=${fill:-000000}
+  set_wall() {
+    awww img "$1" --resize "$fit" --fill-color "$fill" --transition-type grow --transition-pos 0.5,0.5 --transition-duration 1 &&
+      printf '%s\n' "$1" > "$state/wallpaper" &&
+      ln -sfn "$1" "$state/current-wallpaper" &&
+      { magick "$1[0]" -colorspace Gray -resize '2560x2560>' "$state/lock-wallpaper.png" & }  # hyprlock's background
+  }
+  set_color() {  # $1 = rrggbb
+    [[ $1 =~ ^[0-9a-fA-F]{6}$ ]] || { echo "lyric-shell: bad colour $1" >&2; exit 1; }
+    awww clear "$1" &&
+      printf 'color:%s\n' "$1" > "$state/wallpaper" &&
+      magick -size 64x64 "xc:#$1" "$state/color-wallpaper.png" &&
+      ln -sfn "$state/color-wallpaper.png" "$state/current-wallpaper" &&
+      magick -size 64x64 "xc:#$1" -colorspace Gray "$state/lock-wallpaper.png"
+  }
+  case ${2:-} in
+    set) set_wall "$3" ;;
+    color) set_color "$3" ;;
+    random) set_wall "$(find "$walls" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.gif' \) | grep -vxF "$(cat "$state/wallpaper" 2>/dev/null)" | shuf -n1)" ;;
+    pick) name=$(find "$walls" -maxdepth 1 -type f -printf '%f\n' | sort | fuzzel --dmenu --prompt "Wallpaper  ") &&
+            set_wall "$walls/$name" ;;
+    restore) cur=$(cat "$state/wallpaper" 2>/dev/null)
+             case $cur in color:*) set_color "${cur#color:}" ;; ?*) set_wall "$cur" ;; esac ;;
+  esac
+  ;;
+clipboard)
+  cliphist list | fuzzel --dmenu --prompt "Clipboard  " --width 80 | cliphist decode | wl-copy
+  ;;
+emoji)
+  # Recently used emoji (newest first) are listed on top, marked "recent".
+  recent=$state/emoji-recent
+  all=$(jq -r '.[] | "\(.emoji)  \(.name)  \(.keywords | join(" "))"' "$HOME/.local/share/lyric/emoji.json")
+  pick=$({
+    [[ -s $recent ]] && while IFS= read -r e; do
+      line=$(awk -v e="$e  " 'index($0, e) == 1 { print; exit }' <<<"$all") && [[ -n $line ]] && printf '%s  recent\n' "$line"
+    done <"$recent"
+    printf '%s\n' "$all"
+  } | fuzzel --dmenu --prompt "Emoji  " | cut -d' ' -f1)
+  [[ -n $pick ]] || exit 0
+  { printf '%s\n' "$pick"; [[ -s $recent ]] && grep -vxF -- "$pick" "$recent"; } | head -24 >"$recent.tmp" &&
+    mv "$recent.tmp" "$recent"
+  printf '%s' "$pick" | wl-copy
+  # Paste instead of `wtype "$pick"`: wtype types emoji through a swapped-in
+  # keymap that Chromium/Electron apps (Discord, Vesktop, browsers) ignore.
+  sleep 0.15
+  case $(hyprctl activewindow -j | jq -r .class) in
+    *ghostty*|*kitty*|*foot*|*Alacritty*|*wezterm*) wtype -M ctrl -M shift v -m shift -m ctrl ;;
+    *) wtype -M ctrl v -m ctrl ;;
+  esac
+  ;;
+lock)
+  pidof hyprlock >/dev/null || hyprlock
+  ;;
+*)
+  sed -n '2,10p' "$0" >&2; exit 1 ;;
+esac

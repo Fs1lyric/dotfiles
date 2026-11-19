@@ -1,0 +1,25 @@
+# Idle: dim the monitor, lock, then switch the screen off. `lyric-shell caffeine`
+# holds a systemd idle inhibitor, which hypridle respects.
+general {
+    lock_cmd = lyric-shell lock
+    before_sleep_cmd = loginctl lock-session
+    # Hold suspend until hyprlock is actually up (replaces lyric-sleep-lock).
+    inhibit_sleep = 3
+    after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
+}
+
+listener {
+    timeout = 540
+    on-timeout = notify-send -u low -a Desktop "Locking in a minute" "Move the mouse to stay unlocked"
+}
+
+listener {
+    timeout = 600
+    on-timeout = loginctl lock-session
+}
+
+listener {
+    timeout = 660
+    on-timeout = hyprctl dispatch 'hl.dsp.dpms({ action = "off" })'
+    on-resume = hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
+}

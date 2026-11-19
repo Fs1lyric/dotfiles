@@ -1,0 +1,1 @@
+/home/lyric/.local/share/lyric/rices/pill/configs/hypr/scripts/test_ricelin_update.py

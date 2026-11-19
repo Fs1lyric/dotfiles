@@ -88,5 +88,12 @@ function o.window(match, rules)
       rules.match[key] = value
     end
   end
+  -- Drop "plugin:field" effects whose plugin isn't loaded; Hyprland rejects them as unknown fields.
+  for key in pairs(rules) do
+    local plugin = type(key) == "string" and key:match("^([%w_]+):")
+    if plugin and not (hl.plugin and hl.plugin[plugin]) then
+      rules[key] = nil
+    end
+  end
   hl.window_rule(rules)
 end

@@ -1,52 +1,9 @@
 return {
-  {
-    "bjarneo/aether.nvim",
-    branch = "v3",
-    name = "aether",
-    priority = 1000,
-    opts = {
-      colors = {
-        bg = "#1c1c1e",
-        dark_bg = "#121212",
-        darker_bg = "#000000",
-        lighter_bg = "#2c2c2e",
-
-        fg = "#e5e5ea",
-        dark_fg = "#8e8e93",
-        light_fg = "#f2f2f7",
-        bright_fg = "#ffffff",
-        muted = "#48484a",
-
-        red = "#ff453a",
-        yellow = "#ffd60a",
-        orange = "#ff9f0a",
-        green = "#30d158",
-        cyan = "#64d2ff",
-        blue = "#0a84ff",
-        magenta = "#bf5af2",
-        brown = "#ac8e68",
-
-        bright_red = "#ff6961",
-        bright_yellow = "#ffe066",
-        bright_green = "#5fe07c",
-        bright_cyan = "#8ae0ff",
-        bright_blue = "#409cff",
-        bright_magenta = "#da8fff",
-
-        accent = "#0a84ff",
-        cursor = "#ffffff",
-        foreground = "#e5e5ea",
-        background = "#1c1c1e",
-        selection = "#3a3a3c",
-        selection_foreground = "#ffffff",
-        selection_background = "#3a3a3c",
-      },
-    },
-  },
+  { "RRethy/base16-nvim", lazy = false, priority = 1000 },
   {
     "LazyVim/LazyVim",
     opts = {
-      colorscheme = "aether",
+      colorscheme = function() require("base16-colorscheme").setup({ base00 = "#111417", base01 = "#0c0e10", base02 = "#1b1f23", base03 = "#3a3f45", base04 = "#878880", base05 = "#e3e4da", base06 = "#e3e4da", base07 = "#e3e4da", base08 = "#f2a7a7", base09 = "#f0c08a", base0A = "#e8d98a", base0B = "#cfe3a8", base0C = "#c2e6d6", base0D = "#a9b8e8", base0E = "#c8a8e0", base0F = "#d7e59b" }) end,
     },
   },
 }

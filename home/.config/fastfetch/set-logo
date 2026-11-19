@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Usage: set-logo /path/to/picture
+# Crops the picture to a centred square, makes it greyscale (Lyric Mono),
+# knocks out a plain white background, writes ~/.config/fastfetch/logo.png and clears fastfetch's image cache.
+set -euo pipefail
+src="${1:?usage: set-logo /path/to/picture}"
+out="$HOME/.config/fastfetch/logo.png"
+magick "$src[0]" -auto-orient -alpha set -bordercolor white -border 1 -fuzz 2% -fill none -draw "color 0,0 floodfill" -shave 1x1 -trim +repage -gravity center -background none \
+  -resize 580x580 -extent 600x600 \
+  -colorspace Gray -contrast-stretch 1%x1% \
+  "$out"
+rm -rf "$HOME/.cache/fastfetch/images"
+echo "logo set: $out"
