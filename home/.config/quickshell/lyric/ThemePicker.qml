@@ -1,0 +1,1 @@
+/home/lyric/claude/luminescent/lyric-shell/ThemePicker.qml

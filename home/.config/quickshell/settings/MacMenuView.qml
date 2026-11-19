@@ -1,0 +1,1 @@
+../lyric/MacMenuView.qml

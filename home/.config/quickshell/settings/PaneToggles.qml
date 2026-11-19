@@ -1,0 +1,1 @@
+/home/lyric/claude/archy-cleanup/toolkit/settings/PaneToggles.qml
