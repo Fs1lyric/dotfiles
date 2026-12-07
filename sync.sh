@@ -47,6 +47,24 @@ PATHS=(
   .config/environment.d
   .config/xdg-terminals.list
   .config/mimeapps.list
+  .zshrc
+  .gitignore
+  .cargo/config.toml
+  .config/zed
+  .config/herdr/config.toml
+  .config/VSCodium/User/settings.json
+  .config/VSCodium/User/keybindings.json
+  .config/VSCodium/User/snippets
+  .config/lazygit
+  .config/lazydocker
+  .config/htop
+  .config/uv
+  .config/hatch
+  .config/nvtop
+  .config/gh/config.yml
+  .config/opencode/opencode.json
+  .config/opencode/tui.json
+  .config/spicetify
   .doom.d
 )
 

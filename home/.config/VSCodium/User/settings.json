@@ -1,0 +1,40 @@
+{
+  "telemetry.telemetryLevel": "off",
+  "telemetry.enableTelemetry": false,
+  "telemetry.enableCrashReporter": false,
+  "chat.disableAIFeatures": true,
+  "editor.inlineSuggest.enabled": false,
+  "extensions.autoCheckUpdates": false,
+  "extensions.autoUpdate": "off",
+  "update.mode": "none",
+  "workbench.enableExperiments": false,
+  "workbench.settings.enableNaturalLanguageSearch": false,
+  "workbench.startupEditor": "none",
+  "files.defaultLanguage": "python",
+  "editor.tabSize": 4,
+  "editor.insertSpaces": true,
+  "editor.formatOnSave": true,
+  "python.defaultInterpreterPath": "/home/lyric/Projects/manim-studio/.venv/bin/python",
+  "python.terminal.activateEnvironment": true,
+  "python.analysis.typeCheckingMode": "basic",
+  "python.experiments.enabled": false,
+  "python.telemetry.enableTelemetry": false,
+  "python.languageServer": "Jedi",
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.codeActionsOnSave": {
+      "source.fixAll.ruff": "explicit",
+      "source.organizeImports.ruff": "explicit"
+    }
+  },
+  "explorer.confirmDelete": true,
+  "explorer.confirmDragAndDrop": true,
+  "security.workspace.trust.enabled": false,
+  "security.workspace.trust.startupPrompt": "never",
+  "security.workspace.trust.untrustedFiles": "open",
+  "window.zoomLevel": 0,
+  "manim-sideview.defaultManimPath": "/home/lyric/Projects/manim-studio/.venv/bin/manim",
+  "manim-sideview.previewAutoPlay": true,
+  "manim-sideview.previewLooping": true,
+  "manim-sideview.manimExecutableVersion": "v0.22.1"
+}

@@ -1,0 +1,60 @@
+{
+  "cli_default_open_behavior": "existing_window",
+  "icon_theme": "Zed (Default)",
+  "base_keymap": "Zed",
+
+  // Learning mode: no AI autocomplete writing code for you (agent panel still works on demand)
+  "show_edit_predictions": false,
+  "features": { "edit_prediction_provider": "none" },
+
+  // Live help while typing
+  "inlay_hints": { "enabled": true },
+  "diagnostics": { "inline": { "enabled": true } },
+  "theme": {
+    "mode": "dark",
+    "light": "Gruvbox Light",
+    "dark": "Gruvbox Dark"
+  },
+
+  // Agents: Claude Code + Codex (+ Cursor) via ACP, shown in the Agent panel's "+" menu
+  "agent_servers": {
+    "claude-acp": { "default_config_options": {
+                          "fast": false
+                    },
+                    "type": "registry" },
+    "codex-acp": { "type": "registry" },
+    "cursor": { "type": "registry" }
+  },
+
+  "terminal": {
+    "shell": "system",
+    "detect_venv": { "on": { "directories": [".venv", "venv"], "activate_script": "default" } }
+  },
+
+  // Python: basedpyright for types, ruff for lint/format/imports
+  "languages": {
+    "Python": {
+      "language_servers": ["basedpyright", "ruff", "!pylsp", "!pyright"],
+      "format_on_save": "on",
+      "formatter": [
+        { "code_action": "source.organizeImports.ruff" },
+        { "language_server": { "name": "ruff" } }
+      ],
+      "tab_size": 4
+    },
+    "C++": {
+      "language_servers": ["clangd"],
+      "format_on_save": "off",
+      "tab_size": 4
+    }
+  },
+  "lsp": {
+    "basedpyright": {
+      "settings": {
+        "basedpyright.analysis": {
+          "typeCheckingMode": "standard"
+        }
+      }
+    }
+  }
+}

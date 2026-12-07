@@ -1,0 +1,15 @@
+[
+  {
+    "key": "ctrl+n",
+    "command": "localPython.newFile"
+  },
+  {
+    "key": "f2",
+    "command": "renameFile",
+    "when": "filesExplorerFocus && !inputFocus"
+  },
+  {
+    "key": "ctrl+alt+n",
+    "command": "workbench.action.files.newUntitledFile"
+  }
+]

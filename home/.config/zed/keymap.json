@@ -1,0 +1,58 @@
+[
+  {
+    "context": "Editor && extension == py",
+    "bindings": {
+      "ctrl-alt-r": [
+        "task::Spawn",
+        {
+          "task_name": "manim: render scene under cursor (preview)"
+        }
+      ],
+      "ctrl-alt-shift-r": [
+        "task::Spawn",
+        {
+          "task_name": "manim: render all scenes in file"
+        }
+      ]
+    }
+  },
+  {
+    "context": "Workspace",
+    "bindings": {
+      "ctrl-alt-c": [
+        "task::Spawn",
+        {
+          "task_name": "claude (terminal)"
+        }
+      ],
+      "ctrl-alt-x": [
+        "task::Spawn",
+        {
+          "task_name": "codex (terminal)"
+        }
+      ]
+    }
+  },
+  {
+    "context": "Editor && extension == py",
+    "bindings": {
+      "ctrl-alt-enter": [
+        "task::Spawn",
+        {
+          "task_name": "python: run current file"
+        }
+      ]
+    }
+  },
+  {
+    "context": "Editor && extension == cpp",
+    "bindings": {
+      "ctrl-alt-enter": [
+        "task::Spawn",
+        {
+          "task_name": "c++: build & run current file"
+        }
+      ]
+    }
+  }
+]
