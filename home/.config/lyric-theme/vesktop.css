@@ -1,5 +1,5 @@
 /**
- * @name system24 (fluid)
+ * @name system24 (luminescent mocha)
  * @description a tui-style discord theme. based on rosé pine theme (https://rosepinetheme.com).
  * @author refact0r
  * @version 2.1.0
@@ -91,27 +91,27 @@ body {
     /* text colors */
     --text-0: var(--bg-3); /* text on colored elements */
     --text-1: #ffffff; /* other normally white text */
-    --text-2: #e3e4da; /* headings and important text */
-    --text-3: #c7c8bf; /* normal text */
-    --text-4: #878880; /* icon buttons and channels */
-    --text-5: #3a3f45; /* muted channels/chats and timestamps */
+    --text-2: #cdd6f4; /* headings and important text */
+    --text-3: #bac2de; /* normal text */
+    --text-4: #9399b2; /* icon buttons and channels */
+    --text-5: #6c7086; /* muted channels/chats and timestamps */
 
     /* background and dark colors */
-    --bg-1: #3a3f45; /* dark buttons when clicked */
-    --bg-2: #1b1f23; /* dark buttons */
-    --bg-3: #0c0e10; /* spacing, secondary elements */
-    --bg-4: #111417; /* main background color */
-    --hover: rgba(227, 228, 218, 0.05); /* channels and buttons when hovered */
-    --active: rgba(227, 228, 218, 0.1); /* channels and buttons when clicked or selected */
-    --active-2: rgba(227, 228, 218, 0.15); /* extra state for transparent buttons */
-    --message-hover: rgba(227, 228, 218, 0.03); /* messages when hovered */
+    --bg-1: #45475a; /* dark buttons when clicked */
+    --bg-2: #313244; /* dark buttons */
+    --bg-3: #181825; /* spacing, secondary elements */
+    --bg-4: #1e1e2e; /* main background color */
+    --hover: rgba(205, 214, 244, 0.05); /* channels and buttons when hovered */
+    --active: rgba(205, 214, 244, 0.1); /* channels and buttons when clicked or selected */
+    --active-2: rgba(205, 214, 244, 0.15); /* extra state for transparent buttons */
+    --message-hover: rgba(205, 214, 244, 0.03); /* messages when hovered */
 
     /* accent colors */
-    --accent-1: #e1ecb4; /* links and other accent text */
-    --accent-2: #d7e59b; /* small accent elements */
-    --accent-3: #d7e59b; /* accent buttons */
-    --accent-4: #bdca88; /* accent buttons when hovered */
-    --accent-5: #a3ae76; /* accent buttons when clicked */
+    --accent-1: #cba6f7; /* links and other accent text */
+    --accent-2: #cba6f7; /* small accent elements */
+    --accent-3: #cba6f7; /* accent buttons */
+    --accent-4: #b4befe; /* accent buttons when hovered */
+    --accent-5: #9d7cd8; /* accent buttons when clicked */
     --accent-new: var(--red-2); /* stuff that's normally red like mute/deafen buttons */
     --mention: linear-gradient(to right, color-mix(in hsl, var(--accent-2), transparent 90%) 40%, transparent); /* background of messages that mention you */
     --mention-hover: linear-gradient(to right, color-mix(in hsl, var(--accent-2), transparent 95%) 40%, transparent); /* background of messages that mention you when hovered */
@@ -129,36 +129,36 @@ body {
     --border-light: var(--hover); /* general light border color */
     --border: var(--active); /* general normal border color */
     --border-hover: var(--accent-2); /* border color of panels when hovered */
-    --button-border: rgba(227, 228, 218, 0.16); /* neutral border color of buttons */
+    --button-border: rgba(205, 214, 244, 0.16); /* neutral border color of buttons */
 
     /* base colors */
-    --red-1: #f5bdbd;
-    --red-2: #f2a7a7;
-    --red-3: #f2a7a7;
-    --red-4: #d59393;
-    --red-5: #b87f7f;
+    --red-1: #f5a3bb;
+    --red-2: #f38ba8;
+    --red-3: #f38ba8;
+    --red-4: #d97a95;
+    --red-5: #bf6a82;
 
-    --green-1: #dbeabe;
-    --green-2: #cfe3a8;
-    --green-3: #cfe3a8;
-    --green-4: #b6c894;
-    --green-5: #9dad80;
+    --green-1: #bdebb9;
+    --green-2: #a6e3a1;
+    --green-3: #a6e3a1;
+    --green-4: #93c98e;
+    --green-5: #80af7c;
 
-    --blue-1: #becaee;
-    --blue-2: #a9b8e8;
-    --blue-3: #a9b8e8;
-    --blue-4: #95a2cc;
-    --blue-5: #808cb0;
+    --blue-1: #a5c6fb;
+    --blue-2: #89b4fa;
+    --blue-3: #89b4fa;
+    --blue-4: #789fdd;
+    --blue-5: #678ac0;
 
-    --yellow-1: #eee2a7;
-    --yellow-2: #e8d98a;
-    --yellow-3: #e8d98a;
-    --yellow-4: #ccbf79;
-    --yellow-5: #b0a569;
+    --yellow-1: #fbeac4;
+    --yellow-2: #f9e2af;
+    --yellow-3: #f9e2af;
+    --yellow-4: #dcc89b;
+    --yellow-5: #bfad87;
 
-    --purple-1: #d6bee8;
-    --purple-2: #c8a8e0;
-    --purple-3: #c8a8e0;
-    --purple-4: #b094c5;
-    --purple-5: #9880aa;
+    --purple-1: #d8bdf9;
+    --purple-2: #cba6f7;
+    --purple-3: #cba6f7;
+    --purple-4: #b393da;
+    --purple-5: #9b80bd;
 }

@@ -1,0 +1,5 @@
+Skull posterolateral view 3D render
+3D model: Sergey Egelsky; render by Wouterstomp
+Source: https://commons.wikimedia.org/wiki/File:Skull_posterolateral_view_3D_render.jpg
+License: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Modified for terminal logo use: background made transparent and image resized.

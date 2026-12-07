@@ -1,0 +1,12 @@
+# The dock's pinned apps: "class command" per line, in dock order.
+# class = the Hyprland window class (hyprctl clients), so a running app lights its own pin.
+# Running apps that aren't pinned get appended automatically, so no need to list a browser.
+calendio calendio
+com.mitchellh.ghostty ghostty
+spotify spotify
+org.gnome.Nautilus files-blur
+lyric.nvim ghostty --class=lyric.nvim -e nvim
+obsidian obsidian
+emacs emacs
+resolve resolve-amd
+vesktop vesktop

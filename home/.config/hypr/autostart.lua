@@ -11,3 +11,6 @@ o.launch_on_start("protonvpn-app --start-minimized")
 
 -- Toolkit daemon (System Settings > Toolkit): screenshot editor, shelf, switcher...
 o.launch_on_start("env QT_SCALE_FACTOR=1.25 QS_APP_ID=lyric.toolkit qs -c toolkit")
+
+-- Screen time for the second-brain dashboard (ActivityWatch, Wayland build, no tray).
+o.exec_on_start("awatcher --no-tray")

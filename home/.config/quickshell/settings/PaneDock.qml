@@ -40,6 +40,19 @@ Column {
             }
         }
         SRow {
+            title: "Minimize animation"
+            minHeight: 58
+            MSlider {   // How long the genie minimize/restore takes, in ms (left = quick, right = slow)
+                width: 220
+                accent: pane.accent
+                from: pane.d ? pane.d.minimizeMsRange[0] : 120
+                to: pane.d ? pane.d.minimizeMsRange[1] : 1200
+                value: pane.d ? pane.d.minimizeMs : 620
+                leftLabel: "Fast"; rightLabel: "Slow"
+                onReleased: v => view.act(["dock", "minimize-speed", String(Math.round(v))])
+            }
+        }
+        SRow {
             title: "Position on screen"
             PopUp {
                 options: [{ label: "Left", value: "left" }, { label: "Bottom", value: "bottom" }, { label: "Right", value: "right" }]

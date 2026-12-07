@@ -1,6 +1,6 @@
 -- macOS-style traffic lights on every window, via the hyprbars plugin.
 -- Install once with: hyprpm add https://github.com/hyprwm/hyprland-plugins && hyprpm enable hyprbars
--- Close (red), minimize (yellow, sends to the scratchpad; SUPER+S brings it back),
+-- Close (red), minimize (yellow, goes to the dock; click it there to bring it back),
 -- maximize (green, toggles full width). Double-click the bar to maximize too.
 
 o.launch_on_start("hyprpm reload -n")
@@ -57,6 +57,13 @@ hl.plugin.hyprbars.add_button({
   size = 12,
   icon = "×",
   action = "hyprctl dispatch 'hl.dsp.window.close()'",
+})
+hl.plugin.hyprbars.add_button({
+  bg_color = "rgb(febc2e)",
+  fg_color = "rgb(5a3e00)",
+  size = 12,
+  icon = "−",
+  action = "fluidity-window minimize",
 })
 hl.plugin.hyprbars.add_button({
   bg_color = "rgb(28c840)",

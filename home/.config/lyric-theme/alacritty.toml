@@ -1,32 +1,36 @@
-# Fluid
+# Luminescent (Catppuccin Mocha)
 [colors.primary]
-background = "#111417"
-foreground = "#e3e4da"
+background = "#1e1e2e"
+foreground = "#cdd6f4"
 
 [colors.cursor]
-text = "#111417"
-cursor = "#d7e59b"
+text = "#1e1e2e"
+cursor = "#f5e0dc"
+
+[colors.vi_mode_cursor]
+text = "#1e1e2e"
+cursor = "#b4befe"
 
 [colors.selection]
-text = "#e3e4da"
-background = "#3a3f45"
+text = "#1e1e2e"
+background = "#f5e0dc"
 
 [colors.normal]
-black = "#1b1f23"
-red = "#f2a7a7"
-green = "#cfe3a8"
-yellow = "#e8d98a"
-blue = "#a9b8e8"
-magenta = "#c8a8e0"
-cyan = "#c2e6d6"
-white = "#e3e4da"
+black = "#45475a"
+red = "#f38ba8"
+green = "#a6e3a1"
+yellow = "#f9e2af"
+blue = "#89b4fa"
+magenta = "#f5c2e7"
+cyan = "#94e2d5"
+white = "#bac2de"
 
 [colors.bright]
-black = "#3a3f45"
-red = "#f4b7b7"
-green = "#d8e8b8"
-yellow = "#ece09f"
-blue = "#b8c5ec"
-magenta = "#d2b8e6"
-cyan = "#cdeadd"
-white = "#e3e4da"
+black = "#585b70"
+red = "#f38ba8"
+green = "#a6e3a1"
+yellow = "#f9e2af"
+blue = "#89b4fa"
+magenta = "#f5c2e7"
+cyan = "#94e2d5"
+white = "#a6adc8"

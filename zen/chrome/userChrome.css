@@ -21,3 +21,8 @@ browser[type="content"] {
 #main-window {
     background-color: rgba(12, 12, 16, 0.50) !important;
 }
+
+/* Force JetBrains Mono Nerd Font throughout Zen's browser interface. */
+* {
+    font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace !important;
+}

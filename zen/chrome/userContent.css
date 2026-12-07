@@ -16,3 +16,33 @@
         background-color: #000 !important;
     }
 }
+
+/* brave-noai: keep Brave's top answer, drop everything that makes it feel like AI */
+@-moz-document domain("search.brave.com") {
+  .chatllm-disclaimer,              /* "AI-generated answer. Please verify..." */
+  .followups-wrapper,               /* Elaborate + suggested follow-up questions */
+  #chatllm-actions .main-actions,   /* Copy / Share / thumbs up / thumbs down */
+  #chatllm-footer,                  /* "ask a follow-up" chat box */
+  .chatllm-content .inline-citation,/* little citation chips inside the text */
+  a[href^="/ask?"],                 /* "Ask" tab (AI chat mode) */
+  #submit-llm-button                /* sparkle AI button in the search bar */
+  { display: none !important; }
+
+  /* no typing effect: the text appears once it is complete */
+  .chatllm-content:not(.llm-output-complete) { visibility: hidden !important; }
+  .chatllm-content .fade-in { animation: none !important; opacity: 1 !important; }
+}
+
+/* Bitwarden web vault: opt out of the glass look; it renders blank on a transparent page */
+@-moz-document domain("vault.bitwarden.com"), domain("vault.bitwarden.eu") {
+  html, body {
+    background-color: rgb(var(--color-background-alt, 31 36 46)) !important;
+  }
+}
+
+/* Force JetBrains Mono Nerd Font across web pages and built-in pages. */
+@-moz-document url-prefix("http://"), url-prefix("https://"), url-prefix("file://"), url-prefix("about:") {
+    * {
+        font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace !important;
+    }
+}

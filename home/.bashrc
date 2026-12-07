@@ -27,7 +27,7 @@ export PATH="/home/lyric/.local/bin:$PATH"
 
 
 # fetch spins your configured fastfetch picture until a key is pressed
-alias fetch='spinfetch "$HOME/.config/fastfetch/logo.png"'
+alias fetch='skullfetch'
 
 # fastfetch: L picture in Ghostty/kitty, no picture where images can't show (tmux, tty, ssh)
 ff() {

@@ -4,6 +4,9 @@ local active_border_color = { colors = { "rgba(33ccffee)", "rgba(00ff99ee)" }, a
 local inactive_border_color = "rgba(595959aa)"
 
 hl.config({
+  layout = {
+    single_window_aspect_ratio = { 0, 0 },
+  },
   general = {
     gaps_in = 5,
     gaps_out = 10,

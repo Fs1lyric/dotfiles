@@ -48,7 +48,7 @@ case ${1:-} in
     out=$(tmux list-keys -N 2>/dev/null || tmux -L lyric-keys -f ~/.config/tmux/tmux.conf start \; list-keys -N)
     if [[ ${2:-} == --print ]]; then echo "$out"; else fuzzel --dmenu --width 80 --lines 25 --prompt "tmux  " <<<"$out" >/dev/null; fi ;;
   time) note "$(date +'%A %-d %B')" "$(date +'%H:%M')" ;;
-  weather) note "Weather" "$(curl -fsS --max-time 5 'https://wttr.in/?format=%l:+%c+%t+(feels+%f),+%w' || echo unavailable)" ;;
+  weather) note "Weather" "$(curl -fsS --max-time 5 'https://wttr.in/Dhaka?format=%l:+%c+%t+(feels+%f),+%w' || echo unavailable)" ;;
   remind)
     in=$(fuzzel --dmenu --lines 0 --prompt "remind in <minutes> <message>  ") || exit 0
     mins=${in%% *}; msg=${in#* }

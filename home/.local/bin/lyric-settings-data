@@ -505,12 +505,23 @@ def get_dock():
     return {"autohide": bool(s.get("autohide")), "magnify": s.get("magnify", True),
             "size": s.get("size", 48), "magnifySize": s.get("magnifySize", 80), "indicators": s.get("indicators", True),
             "position": s.get("position", "bottom") if s.get("position") in DOCK_POSITIONS else "bottom",
+            "minimizeMs": clamp_min_ms(s.get("minimizeMs", DOCK_MIN_MS_DEFAULT)),
+            "minimizeMsRange": [DOCK_MIN_MS_MIN, DOCK_MIN_MS_MAX],
             "margins": not os.path.exists(os.path.join(STATE, "toggles", "window-no-gaps.lua")),
             "sizeRange": [DOCK_MIN, DOCK_MAX], "defaults": dict(zip(DEFAULT_KINDS, rows))}
 
 
 DOCK_POSITIONS = ("left", "bottom", "right")   # like macOS, no top dock (the menu bar is there)
 DOCK_MIN, DOCK_MAX = 32, 96      # dock icon size; magnification goes up to 128 like macOS
+# How long the genie minimize/restore animation takes, in ms (620 is the native macOS feel).
+DOCK_MIN_MS_MIN, DOCK_MIN_MS_MAX, DOCK_MIN_MS_DEFAULT = 120, 1200, 620
+
+
+def clamp_min_ms(n):
+    try:
+        return min(DOCK_MIN_MS_MAX, max(DOCK_MIN_MS_MIN, int(n)))
+    except (TypeError, ValueError):
+        return DOCK_MIN_MS_DEFAULT
 
 
 def set_dock(key, args):
@@ -522,12 +533,14 @@ def set_dock(key, args):
         s["magnifySize"] = max(s["size"], s.get("magnifySize", 80))
     elif key == "position":
         s["position"] = pick(args[0], DOCK_POSITIONS)
+    elif key == "minimize-speed":
+        s["minimizeMs"] = clamp_min_ms(int(args[0]))
     elif key == "magnification":
         n = int(args[0])
         s["magnify"] = n > 0
         if n > 0:
             s["magnifySize"] = min(128, max(s.get("size", 48), n))
-    if key in ("autohide", "magnify", "indicators", "size", "magnification", "position"):
+    if key in ("autohide", "magnify", "indicators", "size", "magnification", "position", "minimize-speed"):
         write(DOCK_STATE, json.dumps(s, indent=2) + "\n")   # the dock watches this file
     elif key == "margins":
         if onoff(args[0]) != os.path.exists(os.path.join(STATE, "toggles", "window-no-gaps.lua")):
